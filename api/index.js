@@ -6251,6 +6251,7 @@ function iniciarBanco() {
         ativa     BOOLEAN NOT NULL DEFAULT TRUE
       )`;
     await sql`ALTER TABLE escola_questoes ENABLE ROW LEVEL SECURITY`;
+    await sql`ALTER TABLE escola_questoes ADD COLUMN IF NOT EXISTS imagem TEXT`;
     await sql`ALTER TABLE escola_tentativas ADD COLUMN IF NOT EXISTS questoes TEXT`;
     await sql`ALTER TABLE escola_tentativas ADD COLUMN IF NOT EXISTS acertos TEXT`;
     const [{ nq }] = await sql`SELECT COUNT(*)::int AS nq FROM escola_questoes`;
@@ -6295,9 +6296,26 @@ var MAX_OPCOES = LETRAS.length;
 var json = (data, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 var erro = (msg, status = 400) => json({ erro: msg }, status);
 var limpa = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
-var doBanco = (r) => ({ id: r.id, ordem: r.ordem, enunciado: r.enunciado, opcoes: JSON.parse(r.opcoes), correta: r.correta, ativa: r.ativa });
+var doBanco = (r) => ({
+  id: r.id,
+  ordem: r.ordem,
+  enunciado: r.enunciado,
+  opcoes: JSON.parse(r.opcoes),
+  correta: r.correta,
+  ativa: r.ativa,
+  imagem: r.tem_imagem ? `/api/avaliacao/imagem/${r.id}?v=${r.img_tam}` : null
+});
 async function listarQuestoes() {
-  return (await sql`SELECT * FROM escola_questoes ORDER BY ordem, id`).map(doBanco);
+  return (await sql`
+    SELECT id, ordem, enunciado, opcoes, correta, ativa, (imagem IS NOT NULL) AS tem_imagem, COALESCE(length(imagem), 0) AS img_tam
+    FROM escola_questoes ORDER BY ordem, id`).map(doBanco);
+}
+var IMAGEM_RE = /^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/;
+var IMAGEM_MAX = 2.5 * 1024 * 1024;
+async function imagemDaQuestao(id) {
+  const [r] = await sql`SELECT imagem FROM escola_questoes WHERE id = ${id}`;
+  const m = r?.imagem ? IMAGEM_RE.exec(r.imagem) : null;
+  return m ? { tipo: m[1], bytes: Buffer.from(m[2], "base64") } : null;
 }
 var questoesAtivas = async () => (await listarQuestoes()).filter((q) => q.ativa);
 async function usosPorQuestao() {
@@ -6322,7 +6340,20 @@ function validar(b) {
   const correta = String(b?.correta ?? "").toUpperCase();
   if (!LETRAS.slice(0, todas.length).includes(correta))
     return "Marque qual alternativa é a correta.";
-  return { enunciado, opcoes: todas, correta, ativa: b?.ativa !== false };
+  let imagem = null;
+  let alterarImagem = false;
+  if (typeof b?.imagem === "string" && b.imagem) {
+    const m = IMAGEM_RE.exec(b.imagem);
+    if (!m)
+      return "A figura precisa ser PNG, JPG, WEBP ou GIF.";
+    if (Math.floor(m[2].length * 3 / 4) > IMAGEM_MAX)
+      return "A figura é grande demais (máximo de 2,5 MB).";
+    imagem = b.imagem;
+    alterarImagem = true;
+  } else if (b?.removerImagem === true) {
+    alterarImagem = true;
+  }
+  return { enunciado, opcoes: todas, correta, ativa: b?.ativa !== false, alterarImagem, imagem };
 }
 async function reaplicarGabarito(id, correta) {
   const rs = await sql`
@@ -6354,15 +6385,15 @@ async function rotasQuestoes(req, rota) {
       return erro(v);
     const [{ prox }] = await sql`SELECT COALESCE(MAX(ordem), 0)::int + 1 AS prox FROM escola_questoes`;
     const [nova] = await sql`
-      INSERT INTO escola_questoes (ordem, enunciado, opcoes, correta, ativa)
-      VALUES (${prox}, ${v.enunciado}, ${JSON.stringify(v.opcoes)}, ${v.correta}, ${v.ativa}) RETURNING id`;
+      INSERT INTO escola_questoes (ordem, enunciado, opcoes, correta, ativa, imagem)
+      VALUES (${prox}, ${v.enunciado}, ${JSON.stringify(v.opcoes)}, ${v.correta}, ${v.ativa}, ${v.imagem}) RETURNING id`;
     return json({ ok: true, id: nova.id });
   }
   const m = /^\/api\/admin\/questoes\/(\d+)(\/mover)?$/.exec(rota);
   if (!m)
     return null;
   const id = Number(m[1]);
-  const [atual] = await sql`SELECT * FROM escola_questoes WHERE id = ${id}`;
+  const [atual] = await sql`SELECT id, correta, ativa FROM escola_questoes WHERE id = ${id}`;
   if (!atual)
     return erro("Questão não encontrada.", 404);
   if (m[2] && req.method === "POST") {
@@ -6387,7 +6418,8 @@ async function rotasQuestoes(req, rota) {
       if (!outras)
         return erro("Mantenha pelo menos uma questão ativa.");
     }
-    await sql`UPDATE escola_questoes SET enunciado = ${v.enunciado}, opcoes = ${JSON.stringify(v.opcoes)}, correta = ${v.correta}, ativa = ${v.ativa} WHERE id = ${id}`;
+    await sql`UPDATE escola_questoes SET enunciado = ${v.enunciado}, opcoes = ${JSON.stringify(v.opcoes)}, correta = ${v.correta}, ativa = ${v.ativa},
+      imagem = CASE WHEN ${v.alterarImagem}::boolean THEN ${v.imagem}::text ELSE imagem END WHERE id = ${id}`;
     const reaplicadas = b?.reaplicar === true ? await reaplicarGabarito(id, v.correta) : 0;
     return json({ ok: true, reaplicadas });
   }
@@ -7738,7 +7770,7 @@ async function iniciar(req) {
   const id = randomUUID();
   await sql`INSERT INTO escola_tentativas (id, iniciada_em, nome, matricula, prefixo, funcao, base, gerencia, questoes)
             VALUES (${id}, ${new Date().toISOString()}, ${nome}, ${matricula}, ${prefixo}, ${funcao}, ${base}, ${gerencia}, ${JSON.stringify(ativas.map((q) => q.id))})`;
-  const questoes = ativas.map((q) => ({ id: q.id, enunciado: q.enunciado, opcoes: q.opcoes.map((texto, i) => ({ letra: LETRAS_ARR[i], texto })) }));
+  const questoes = ativas.map((q) => ({ id: q.id, enunciado: q.enunciado, imagem: q.imagem, opcoes: q.opcoes.map((texto, i) => ({ letra: LETRAS_ARR[i], texto })) }));
   return json7({ id, duracaoSeg: DURACAO_SEG, questoes });
 }
 async function finalizar(req) {
@@ -7804,6 +7836,13 @@ async function api(req) {
     if (colab && req.method === "GET") {
       const [c] = await sql`SELECT nome, matricula, prefixo, funcao, base, gerencia FROM escola_colaboradores WHERE id = ${Number(colab)}`;
       return c ? json7(c) : erro5("Colaborador não encontrado.", 404);
+    }
+    const fig = /^\/api\/avaliacao\/imagem\/(\d+)$/.exec(rota);
+    if (fig && req.method === "GET") {
+      const img = await imagemDaQuestao(Number(fig[1]));
+      if (!img)
+        return erro5("Figura não encontrada.", 404);
+      return new Response(new Uint8Array(img.bytes), { headers: { "Content-Type": img.tipo, "Cache-Control": "public, max-age=86400" } });
     }
     if (rota === "/api/avaliacao/info" && req.method === "GET") {
       const total = (await questoesAtivas()).length;

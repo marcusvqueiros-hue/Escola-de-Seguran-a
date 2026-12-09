@@ -25,6 +25,7 @@ export type Resposta = "A" | "B" | "C" | "D";
 export interface Questao {
   id: number;
   enunciado: string;
+  imagem?: string | null; // figura da questão (endereço), quando houver
   opcoes: { letra: Resposta; texto: string }[];
 }
 
@@ -69,6 +70,7 @@ export interface QuestaoAdmin {
   opcoes: string[];
   correta: Resposta;
   ativa: boolean;
+  imagem: string | null;
   usos: number; // avaliações finalizadas que a receberam
 }
 

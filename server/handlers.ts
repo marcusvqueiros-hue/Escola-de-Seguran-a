@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { iniciarBanco, sql } from "./db";
 import { GABARITO } from "./gabarito";
-import { listarQuestoes, questoesAtivas, rotasQuestoes } from "./questoes";
+import { imagemDaQuestao, listarQuestoes, questoesAtivas, rotasQuestoes } from "./questoes";
 import { alterarSenha, cookieLimpo, cookieSessao, sessaoDe, tentarLogin } from "./auth";
 import { rotasUsuarios } from "./usuarios";
 import { rotasRespostas } from "./respostas";
@@ -55,7 +55,7 @@ async function iniciar(req: Request) {
   await sql`INSERT INTO escola_tentativas (id, iniciada_em, nome, matricula, prefixo, funcao, base, gerencia, questoes)
             VALUES (${id}, ${new Date().toISOString()}, ${nome}, ${matricula}, ${prefixo}, ${funcao}, ${base}, ${gerencia}, ${JSON.stringify(ativas.map((q) => q.id))})`;
   // a resposta correta nunca sai do servidor
-  const questoes = ativas.map((q) => ({ id: q.id, enunciado: q.enunciado, opcoes: q.opcoes.map((texto, i) => ({ letra: LETRAS_ARR[i]!, texto })) }));
+  const questoes = ativas.map((q) => ({ id: q.id, enunciado: q.enunciado, imagem: q.imagem, opcoes: q.opcoes.map((texto, i) => ({ letra: LETRAS_ARR[i]!, texto })) }));
   return json({ id, duracaoSeg: DURACAO_SEG, questoes });
 }
 
@@ -128,6 +128,13 @@ export async function api(req: Request): Promise<Response> {
     if (colab && req.method === "GET") {
       const [c] = (await sql`SELECT nome, matricula, prefixo, funcao, base, gerencia FROM escola_colaboradores WHERE id = ${Number(colab)}`) as any[];
       return c ? json(c) : erro("Colaborador não encontrado.", 404);
+    }
+    // figura da questão: aberta para quem faz a avaliação
+    const fig = /^\/api\/avaliacao\/imagem\/(\d+)$/.exec(rota);
+    if (fig && req.method === "GET") {
+      const img = await imagemDaQuestao(Number(fig[1]));
+      if (!img) return erro("Figura não encontrada.", 404);
+      return new Response(new Uint8Array(img.bytes), { headers: { "Content-Type": img.tipo, "Cache-Control": "public, max-age=86400" } });
     }
     if (rota === "/api/avaliacao/info" && req.method === "GET") {
       const total = (await questoesAtivas()).length;

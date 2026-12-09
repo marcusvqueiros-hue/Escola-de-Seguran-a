@@ -309,6 +309,11 @@ export default function Avaliacao() {
 
             <div className="questao" key={q.id}>
               <h2>{q.enunciado}</h2>
+              {q.imagem && (
+                <a className="questao-img" href={q.imagem} target="_blank" rel="noreferrer" title="Toque para ampliar">
+                  <img src={q.imagem} alt="Figura da questão" />
+                </a>
+              )}
               <div className="opcoes" role="radiogroup">
                 {q.opcoes.map((o) => (
                   <button

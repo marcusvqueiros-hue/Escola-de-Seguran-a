@@ -21,6 +21,8 @@ interface Dados {
   correta: Resposta;
   ativa: boolean;
   reaplicar?: boolean;
+  imagem?: string; // figura nova (data URL)
+  removerImagem?: boolean;
 }
 
 export default function Questoes({ onAlterou }: { onAlterou: () => void }) {
@@ -125,6 +127,7 @@ export default function Questoes({ onAlterou }: { onAlterou: () => void }) {
                   </span>
                 </div>
                 <h4 className="q-enunciado">{q.enunciado}</h4>
+                {q.imagem && <img className="q-figura" src={q.imagem} alt={`Figura da questão ${i + 1}`} />}
                 <ul className="q-opcoes">
                   {q.opcoes.map((texto, k) => {
                     const letra = LETRAS[k]!;
@@ -149,11 +152,41 @@ export default function Questoes({ onAlterou }: { onAlterou: () => void }) {
   );
 }
 
+/** Lê a figura escolhida; se for grande, reduz para no máximo 1600 px de largura antes de enviar. */
+async function lerFigura(arq: File): Promise<string> {
+  if (!/^image\/(png|jpeg|webp|gif)$/.test(arq.type)) throw new Error("Use uma imagem PNG, JPG, WEBP ou GIF.");
+  const original: string = await new Promise((ok, falha) => {
+    const l = new FileReader();
+    l.onload = () => ok(String(l.result));
+    l.onerror = () => falha(new Error("Não foi possível ler a imagem."));
+    l.readAsDataURL(arq);
+  });
+  if (arq.size <= 1.2 * 1024 * 1024 || arq.type === "image/gif") {
+    if (arq.size > 2.5 * 1024 * 1024) throw new Error("A figura é grande demais (máximo de 2,5 MB).");
+    return original;
+  }
+  const img: HTMLImageElement = await new Promise((ok, falha) => {
+    const i = new Image();
+    i.onload = () => ok(i);
+    i.onerror = () => falha(new Error("Não foi possível abrir a imagem."));
+    i.src = original;
+  });
+  const esc = Math.min(1, 1600 / img.width);
+  const tela = document.createElement("canvas");
+  tela.width = Math.round(img.width * esc);
+  tela.height = Math.round(img.height * esc);
+  tela.getContext("2d")!.drawImage(img, 0, 0, tela.width, tela.height);
+  return tela.toDataURL(arq.type === "image/png" ? "image/png" : "image/jpeg", 0.88);
+}
+
 function FormQuestao({ inicial, onSalvar, onFechar }: { inicial: QuestaoAdmin | null; onSalvar: (d: Dados) => Promise<void>; onFechar: () => void }) {
   const [enunciado, setEnunciado] = useState(inicial?.enunciado ?? "");
   const [opcoes, setOpcoes] = useState<string[]>(inicial?.opcoes ?? ["", "", "", ""]);
   const [correta, setCorreta] = useState<Resposta>(inicial?.correta ?? "A");
   const [ativa, setAtiva] = useState(inicial?.ativa ?? true);
+  const [figura, setFigura] = useState<string | null>(inicial?.imagem ?? null); // o que aparece na pré-visualização
+  const [figuraNova, setFiguraNova] = useState<string | null>(null); // data URL escolhido agora
+  const [removerFigura, setRemoverFigura] = useState(false);
   const [reaplicar, setReaplicar] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
@@ -180,7 +213,7 @@ function FormQuestao({ inicial, onSalvar, onFechar }: { inicial: QuestaoAdmin | 
           setSalvando(true);
           setErro(null);
           try {
-            await onSalvar({ enunciado, opcoes, correta, ativa, reaplicar });
+            await onSalvar({ enunciado, opcoes, correta, ativa, reaplicar, ...(figuraNova ? { imagem: figuraNova } : removerFigura ? { removerImagem: true } : {}) });
           } catch (er) {
             setErro((er as Error).message);
             setSalvando(false);
@@ -191,6 +224,38 @@ function FormQuestao({ inicial, onSalvar, onFechar }: { inicial: QuestaoAdmin | 
           <span>Enunciado</span>
           <textarea value={enunciado} onChange={(e) => setEnunciado(e.target.value)} rows={3} maxLength={600} autoFocus />
         </label>
+
+        <div className="q-figura-campo">
+          <span className="q-figura-rotulo">Figura da questão <small>(opcional)</small></span>
+          {figura && <img className="q-figura-previa" src={figura} alt="Pré-visualização da figura" />}
+          <div className="q-figura-acoes">
+            <label className="btn-mini sec">
+              {figura ? "Trocar figura" : "＋ Adicionar figura"}
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                hidden
+                onChange={async (e) => {
+                  const arq = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!arq) return;
+                  setErro(null);
+                  try {
+                    const url = await lerFigura(arq);
+                    setFigura(url);
+                    setFiguraNova(url);
+                    setRemoverFigura(false);
+                  } catch (er) {
+                    setErro((er as Error).message);
+                  }
+                }}
+              />
+            </label>
+            {figura && (
+              <button type="button" className="btn-mini sec" onClick={() => { setFigura(null); setFiguraNova(null); setRemoverFigura(true); }}>Remover figura</button>
+            )}
+          </div>
+        </div>
 
         <fieldset className="q-alternativas">
           <legend>Alternativas <small>(marque a correta)</small></legend>

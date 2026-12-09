@@ -113,6 +113,7 @@ export function iniciarBanco() {
         ativa     BOOLEAN NOT NULL DEFAULT TRUE
       )`;
     await sql`ALTER TABLE escola_questoes ENABLE ROW LEVEL SECURITY`;
+    await sql`ALTER TABLE escola_questoes ADD COLUMN IF NOT EXISTS imagem TEXT`; // figura da questão, como data URL
     await sql`ALTER TABLE escola_tentativas ADD COLUMN IF NOT EXISTS questoes TEXT`;
     await sql`ALTER TABLE escola_tentativas ADD COLUMN IF NOT EXISTS acertos TEXT`;
 
