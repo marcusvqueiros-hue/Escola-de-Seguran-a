@@ -1123,3 +1123,7 @@ button.kpi.clicavel.on { box-shadow: inset 0 0 0 1.5px var(--cor, var(--serie));
 .q-figura-rotulo small { text-transform: none; letter-spacing: 0; font-weight: 500; }
 .q-figura-previa { max-width: min(100%, 360px); height: auto; border-radius: 10px; background: #fff; box-shadow: 0 0 0 1px var(--hair); }
 .q-figura-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---------- crédito no rodapé do menu ---------- */
+.menu-credito { margin: 10px 0 0; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.1); text-align: center; font-size: 11px; line-height: 1.4; color: rgba(255, 255, 255, 0.55); }
+.menu-credito b { display: block; color: rgba(255, 255, 255, 0.85); font-weight: 650; }

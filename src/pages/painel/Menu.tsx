@@ -105,6 +105,7 @@ export function MenuLateral({ onSenha, eu, itens, ativo, onEscolher, recolhido, 
             {eu && !eu.desenvolvedor && acao("senha", "Alterar senha", onSenha)}
             {acao("sair", "Sair", onSair)}
           </div>
+          <p className="menu-credito menu-rotulo">Desenvolvido por <b>Marcus Vinicius Silva Queiros</b></p>
         </div>
 
         <button
