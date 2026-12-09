@@ -184,6 +184,18 @@ export default function Avaliacao() {
       <AvisoOffline />
       <header className="topo">
         <div className="topo-esq">
+          {["dados", "regras", "prova", "foto"].includes(s.etapa) && (
+            <button
+              type="button"
+              className="btn-inicio"
+              onClick={() => {
+                if ((s.etapa === "prova" || s.etapa === "foto") && !confirm("Voltar ao início? A avaliação em andamento será abandonada.")) return;
+                nova();
+              }}
+            >
+              ← Início
+            </button>
+          )}
           {(s.etapa === "prova" || s.etapa === "foto") && (
             <span className={`relogio ${restante <= 120 && s.etapa === "prova" ? "alerta" : ""}`} aria-live="off">
               <i /> {s.etapa === "prova" ? mmss(restante) : "00:00"}
