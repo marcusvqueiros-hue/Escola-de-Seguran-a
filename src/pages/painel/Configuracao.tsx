@@ -24,6 +24,7 @@ interface Previa {
 
 type Modal =
   | { tipo: "form"; dados: Colab }
+  | { tipo: "prefixos" }
   | { tipo: "excluir"; colab: Colab }
   | { tipo: "importar"; arquivo: string; linhas: Record<string, string>[]; temGerente: boolean; previa: Previa | null; remover: boolean; aplicando: boolean }
   | null;
@@ -249,6 +250,7 @@ export default function Configuracao() {
             ⇪ Importar planilha
             <input type="file" accept=".xlsx,.xls,.csv" hidden onChange={(e) => { const a = e.target.files?.[0]; e.target.value = ""; if (a) escolherArquivo(a); }} />
           </label>
+          <button className="btn-mini sec" onClick={() => setModal({ tipo: "prefixos" })} title="Lista de prefixos que os colaboradores podem escolher na avaliação">☰ Prefixos</button>
           <button className="btn-mini sec" onClick={aplicarRegra} title="Atribui o coordenador de cada um pela gerência e base">⟳ Regra de coordenadores</button>
           <button className="btn-mini sec" onClick={exportar} disabled={!filtrados.length}>⇩ Exportar{filtrando ? " (filtrados)" : ""}</button>
           <button className="btn-mini" onClick={() => setModal({ tipo: "form", dados: { ...VAZIO } })}>＋ Novo colaborador</button>
@@ -290,6 +292,8 @@ export default function Configuracao() {
       </section>
 
       {modal?.tipo === "form" && <FormColab inicial={modal.dados} bases={bases} gerencias={gerencias} funcoes={funcoes} gerentes={gerentes.map(([g]) => g)} onSalvar={salvar} onFechar={() => setModal(null)} />}
+
+      {modal?.tipo === "prefixos" && <JanelaPrefixos onFechar={() => setModal(null)} />}
 
       {modal?.tipo === "excluir" && (
         <Janela titulo="Excluir colaborador" onFechar={() => setModal(null)}>
@@ -340,6 +344,45 @@ export default function Configuracao() {
         </Janela>
       )}
     </div>
+  );
+}
+
+function JanelaPrefixos({ onFechar }: { onFechar: () => void }) {
+  const [lista, setLista] = useState<string[]>([]);
+  const [novo, setNovo] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
+  const [filtro, setFiltro] = useState("");
+  useEffect(() => {
+    chamar("/api/admin/colaboradores/prefixos").then((d) => setLista(d.prefixos)).catch((e) => setErro(e.message));
+  }, []);
+  const agir = async (p: Promise<{ prefixos: string[] }>) => {
+    setErro(null);
+    try {
+      setLista((await p).prefixos);
+    } catch (e) {
+      setErro((e as Error).message);
+    }
+  };
+  const vistos = lista.filter((p) => norm(p).includes(norm(filtro)));
+  return (
+    <Janela titulo="Prefixos das equipes" onFechar={onFechar}>
+      <p className="sub">Na avaliação, o colaborador só consegue escolher um prefixo desta lista. Adicione novos quando surgir uma equipe (vários de uma vez, separados por vírgula ou linha).</p>
+      <form className="barra-acoes" onSubmit={(e) => { e.preventDefault(); if (novo.trim()) agir(chamar("/api/admin/colaboradores/prefixos", "POST", { prefixo: novo }).then((d) => { setNovo(""); return d; })); }}>
+        <input value={novo} onChange={(e) => setNovo(e.target.value.toUpperCase())} placeholder="Ex.: MA-MRA-E001M" autoCapitalize="characters" style={{ flex: 1 }} />
+        <button className="btn-mini" type="submit">＋ Adicionar</button>
+      </form>
+      {erro && <p className="erro">{erro}</p>}
+      <input className="busca" type="search" placeholder={`Buscar entre ${lista.length} prefixo(s)`} value={filtro} onChange={(e) => setFiltro(e.target.value)} />
+      <ul className="prefixos-lista">
+        {vistos.map((p) => (
+          <li key={p}>
+            <span>{p}</span>
+            <button type="button" className="btn-mini sec" onClick={() => agir(chamar(`/api/admin/colaboradores/prefixos?prefixo=${encodeURIComponent(p)}`, "DELETE"))} aria-label={`Remover ${p}`}>Remover</button>
+          </li>
+        ))}
+        {!vistos.length && <li className="vazio">Nenhum prefixo.</li>}
+      </ul>
+    </Janela>
   );
 }
 

@@ -22,6 +22,7 @@ import {
 } from "../src/shared/constantes";
 import { chaveNome } from "../src/shared/texto";
 import { rotasColaboradores } from "./colaboradores";
+import { limparPrefixo, listarPrefixos, prefixoValido, rotasPrefixos } from "./prefixos";
 import { gerenteDe } from "../src/shared/coordenadores";
 
 const json = (data: unknown, status = 200, headers: HeadersInit = {}) =>
@@ -38,13 +39,14 @@ async function iniciar(req: Request) {
   if (!b) return erro("Requisição inválida.");
   const nome = limpa(b.nome, 100).toUpperCase();
   const matricula = limpa(b.matricula, 20);
-  const prefixo = limpa(b.prefixo, 30).toUpperCase();
+  const prefixo = limparPrefixo(b.prefixo);
   const funcao = limpa(b.funcao, 80).toUpperCase();
   const base = limpa(b.base, 10).toUpperCase();
   const gerencia = limpa(b.gerencia, 10).toUpperCase();
 
   if (nome.split(" ").length < 2) return erro("Informe o nome completo.");
   if (!matricula || !prefixo || !funcao) return erro("Preencha todos os campos.");
+  if (!(await prefixoValido(prefixo))) return erro("Prefixo não encontrado. Escolha um da lista.");
   if (!(BASES as readonly string[]).includes(base)) return erro("Base inválida.");
   if (!(GERENCIAS as readonly string[]).includes(gerencia)) return erro("Coordenação inválida.");
 
@@ -111,6 +113,8 @@ export async function api(req: Request): Promise<Response> {
   try {
     await iniciarBanco();
 
+    if (rota === "/api/prefixos" && req.method === "GET") return json({ prefixos: await listarPrefixos() });
+
     if (rota === "/api/colaboradores" && req.method === "GET") {
       const q = chaveNome(new URL(req.url).searchParams.get("q") ?? "").slice(0, 60);
       const digitos = /^\d+$/.test(q);
@@ -172,6 +176,8 @@ export async function api(req: Request): Promise<Response> {
       if (mapa) return mapa;
       const ins = await rotasInsights(req, rota);
       if (ins) return ins;
+      const pref = await rotasPrefixos(req, rota);
+      if (pref) return pref;
       const colab = await rotasColaboradores(req, rota);
       if (colab) return colab;
       const quest = await rotasQuestoes(req, rota);

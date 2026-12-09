@@ -6274,6 +6274,16 @@ function iniciarBanco() {
     }
     await sql`CREATE TABLE IF NOT EXISTS escola_meta (chave TEXT PRIMARY KEY, valor TEXT NOT NULL)`;
     await sql`ALTER TABLE escola_meta ENABLE ROW LEVEL SECURITY`;
+    await sql`CREATE TABLE IF NOT EXISTS escola_prefixos (prefixo TEXT PRIMARY KEY)`;
+    await sql`ALTER TABLE escola_prefixos ENABLE ROW LEVEL SECURITY`;
+    const [semPref] = await sql`SELECT 1 AS x FROM escola_meta WHERE chave = 'prefixos_semente'`;
+    if (!semPref) {
+      await sql`INSERT INTO escola_prefixos (prefixo)
+        SELECT DISTINCT upper(trim(p)) FROM (SELECT prefixo AS p FROM escola_colaboradores UNION ALL SELECT prefixo FROM escola_tentativas) t
+        WHERE upper(trim(p)) ~ '^MA-[A-Z]{3}-[A-Z][0-9]{3}M$' OR upper(trim(p)) = 'MA-BCB-003W'
+        ON CONFLICT (prefixo) DO NOTHING`;
+      await sql`INSERT INTO escola_meta (chave, valor) VALUES ('prefixos_semente', '1') ON CONFLICT (chave) DO NOTHING`;
+    }
     const [semente] = await sql`SELECT valor FROM escola_meta WHERE chave = 'carga_forms'`;
     const [{ n }] = await sql`SELECT COUNT(*)::int AS n FROM escola_tentativas WHERE origem = 'importado'`;
     if (!semente)
@@ -7739,9 +7749,42 @@ async function rotasColaboradores(req, rota) {
   return null;
 }
 
-// server/handlers.ts
-var json7 = (data, status = 200, headers = {}) => Response.json(data, { status, headers: { "Cache-Control": "no-store", ...headers } });
+// server/prefixos.ts
+var json7 = (data, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 var erro5 = (msg, status = 400) => json7({ erro: msg }, status);
+var limparPrefixo = (v) => String(v ?? "").toUpperCase().trim().replace(/[\s/_]+/g, "-").replace(/[^A-Z0-9-]/g, "").replace(/-+/g, "-").slice(0, 30);
+async function listarPrefixos() {
+  return (await sql`SELECT prefixo FROM escola_prefixos ORDER BY prefixo`).map((r) => r.prefixo);
+}
+async function prefixoValido(prefixo) {
+  const lista = await listarPrefixos();
+  return !lista.length || lista.includes(prefixo);
+}
+async function rotasPrefixos(req, rota) {
+  if (rota !== "/api/admin/colaboradores/prefixos")
+    return null;
+  if (req.method === "GET")
+    return json7({ prefixos: await listarPrefixos() });
+  if (req.method === "POST") {
+    const b = await req.json().catch(() => ({}));
+    const lote = String(b?.prefixo ?? "").split(/[\n,;]+/).map(limparPrefixo).filter(Boolean);
+    if (!lote.length || lote.some((p) => p.length < 3))
+      return erro5("Informe um prefixo válido (ex.: MA-MRA-E001M).");
+    for (const p of lote)
+      await sql`INSERT INTO escola_prefixos (prefixo) VALUES (${p}) ON CONFLICT (prefixo) DO NOTHING`;
+    return json7({ ok: true, prefixos: await listarPrefixos() });
+  }
+  if (req.method === "DELETE") {
+    const p = limparPrefixo(new URL(req.url).searchParams.get("prefixo"));
+    await sql`DELETE FROM escola_prefixos WHERE prefixo = ${p}`;
+    return json7({ ok: true, prefixos: await listarPrefixos() });
+  }
+  return null;
+}
+
+// server/handlers.ts
+var json8 = (data, status = 200, headers = {}) => Response.json(data, { status, headers: { "Cache-Control": "no-store", ...headers } });
+var erro6 = (msg, status = 400) => json8({ erro: msg }, status);
 var limpa4 = (v, max = 120) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 var LETRAS_ARR = ["A", "B", "C", "D"];
 var LETRAS3 = new Set(LETRAS_ARR);
@@ -7749,43 +7792,45 @@ var ipDe = (req) => req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
 async function iniciar(req) {
   const b = await req.json().catch(() => null);
   if (!b)
-    return erro5("Requisição inválida.");
+    return erro6("Requisição inválida.");
   const nome = limpa4(b.nome, 100).toUpperCase();
   const matricula = limpa4(b.matricula, 20);
-  const prefixo = limpa4(b.prefixo, 30).toUpperCase();
+  const prefixo = limparPrefixo(b.prefixo);
   const funcao = limpa4(b.funcao, 80).toUpperCase();
   const base = limpa4(b.base, 10).toUpperCase();
   const gerencia = limpa4(b.gerencia, 10).toUpperCase();
   if (nome.split(" ").length < 2)
-    return erro5("Informe o nome completo.");
+    return erro6("Informe o nome completo.");
   if (!matricula || !prefixo || !funcao)
-    return erro5("Preencha todos os campos.");
+    return erro6("Preencha todos os campos.");
+  if (!await prefixoValido(prefixo))
+    return erro6("Prefixo não encontrado. Escolha um da lista.");
   if (!BASES.includes(base))
-    return erro5("Base inválida.");
+    return erro6("Base inválida.");
   if (!GERENCIAS.includes(gerencia))
-    return erro5("Coordenação inválida.");
+    return erro6("Coordenação inválida.");
   const ativas = await questoesAtivas();
   if (!ativas.length)
-    return erro5("Nenhuma questão disponível no momento.", 503);
+    return erro6("Nenhuma questão disponível no momento.", 503);
   const id = randomUUID();
   await sql`INSERT INTO escola_tentativas (id, iniciada_em, nome, matricula, prefixo, funcao, base, gerencia, questoes)
             VALUES (${id}, ${new Date().toISOString()}, ${nome}, ${matricula}, ${prefixo}, ${funcao}, ${base}, ${gerencia}, ${JSON.stringify(ativas.map((q) => q.id))})`;
   const questoes = ativas.map((q) => ({ id: q.id, enunciado: q.enunciado, imagem: q.imagem, opcoes: q.opcoes.map((texto, i) => ({ letra: LETRAS_ARR[i], texto })) }));
-  return json7({ id, duracaoSeg: DURACAO_SEG, questoes });
+  return json8({ id, duracaoSeg: DURACAO_SEG, questoes });
 }
 async function finalizar(req) {
   const b = await req.json().catch(() => null);
   if (!b)
-    return erro5("Requisição inválida.");
+    return erro6("Requisição inválida.");
   const [t] = await sql`SELECT * FROM escola_tentativas WHERE id = ${limpa4(b.id, 60)}`;
   if (!t || t.origem !== "app")
-    return erro5("Avaliação não encontrada.", 404);
+    return erro6("Avaliação não encontrada.", 404);
   if (t.finalizada_em)
-    return erro5("Esta avaliação já foi finalizada.", 409);
+    return erro6("Esta avaliação já foi finalizada.", 409);
   const agora = Date.now();
   const decorrido = Math.round((agora - Date.parse(t.iniciada_em)) / 1000);
   if (decorrido > DURACAO_SEG + TOLERANCIA_FOTO_SEG)
-    return erro5("O tempo da avaliação esgotou. Inicie novamente.", 410);
+    return erro6("O tempo da avaliação esgotou. Inicie novamente.", 410);
   const ids = t.questoes ? JSON.parse(t.questoes) : QUESTOES_ORIGINAIS;
   const corretas = new Map((await sql`SELECT id, correta, opcoes FROM escola_questoes WHERE id = ANY(${ids}::int[])`).map((q) => [q.id, { correta: q.correta, n: JSON.parse(q.opcoes).length }]));
   const respostas = ids.map((id, i) => {
@@ -7795,15 +7840,15 @@ async function finalizar(req) {
   const acertos = ids.map((id, i) => respostas[i] === corretas.get(id)?.correta);
   const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(b.foto ?? ""));
   if (!m)
-    return erro5("A foto é obrigatória para finalizar a avaliação.");
+    return erro6("A foto é obrigatória para finalizar a avaliação.");
   const bytes = Buffer.from(m[1], "base64");
   if (bytes.length < 2000 || bytes.length > 3.5 * 1024 * 1024 || bytes[0] !== 255 || bytes[1] !== 216)
-    return erro5("Foto inválida.");
+    return erro6("Foto inválida.");
   const local = limpa4(b.local, 300);
   const lat = Number(b.lat);
   const lng = Number(b.lng);
   if (!local || !Number.isFinite(lat) || !Number.isFinite(lng))
-    return erro5("A localização é obrigatória.");
+    return erro6("A localização é obrigatória.");
   await sql.transaction([
     sql`INSERT INTO escola_fotos (id, dados) VALUES (${t.id}, ${m[1]}) ON CONFLICT (id) DO UPDATE SET dados = EXCLUDED.dados`,
     sql`UPDATE escola_tentativas SET finalizada_em = ${new Date(agora).toISOString()}, respostas = ${JSON.stringify(respostas)},
@@ -7813,40 +7858,42 @@ async function finalizar(req) {
   ]);
   await sql`UPDATE escola_colaboradores SET prefixo = ${t.prefixo} WHERE nome_norm = ${chaveNome(t.nome)}`;
   const nota = acertos.filter(Boolean).length;
-  return json7({ nota, total: ids.length, aprovado: nota >= notaMinima(ids.length), notaMinima: notaMinima(ids.length) });
+  return json8({ nota, total: ids.length, aprovado: nota >= notaMinima(ids.length), notaMinima: notaMinima(ids.length) });
 }
 async function api(req) {
   const { pathname } = new URL(req.url);
   const rota = pathname.replace(/\/+$/, "");
   try {
     await iniciarBanco();
+    if (rota === "/api/prefixos" && req.method === "GET")
+      return json8({ prefixos: await listarPrefixos() });
     if (rota === "/api/colaboradores" && req.method === "GET") {
       const q = chaveNome(new URL(req.url).searchParams.get("q") ?? "").slice(0, 60);
       const digitos = /^\d+$/.test(q);
       if (q.length < 2)
-        return json7({ resultados: [] });
+        return json8({ resultados: [] });
       const seguro = q.replace(/[\\%_]/g, (m) => `\\${m}`);
       const padrao = `%${seguro}%`;
       const inicio = `${seguro}%`;
       const rs = digitos ? await sql`SELECT id, nome, base, matricula FROM escola_colaboradores WHERE matricula LIKE ${inicio} ORDER BY matricula LIMIT 8` : await sql`SELECT id, nome, base, matricula FROM escola_colaboradores WHERE nome_norm LIKE ${padrao}
                     ORDER BY (nome_norm LIKE ${inicio}) DESC, nome_norm LIMIT 8`;
-      return json7({ resultados: rs });
+      return json8({ resultados: rs });
     }
     const colab = /^\/api\/colaboradores\/(\d+)$/.exec(rota)?.[1];
     if (colab && req.method === "GET") {
       const [c] = await sql`SELECT nome, matricula, prefixo, funcao, base, gerencia FROM escola_colaboradores WHERE id = ${Number(colab)}`;
-      return c ? json7(c) : erro5("Colaborador não encontrado.", 404);
+      return c ? json8(c) : erro6("Colaborador não encontrado.", 404);
     }
     const fig = /^\/api\/avaliacao\/imagem\/(\d+)$/.exec(rota);
     if (fig && req.method === "GET") {
       const img = await imagemDaQuestao(Number(fig[1]));
       if (!img)
-        return erro5("Figura não encontrada.", 404);
+        return erro6("Figura não encontrada.", 404);
       return new Response(new Uint8Array(img.bytes), { headers: { "Content-Type": img.tipo, "Cache-Control": "public, max-age=86400" } });
     }
     if (rota === "/api/avaliacao/info" && req.method === "GET") {
       const total = (await questoesAtivas()).length;
-      return json7({ total, notaMinima: notaMinima(total), duracaoSeg: DURACAO_SEG });
+      return json8({ total, notaMinima: notaMinima(total), duracaoSeg: DURACAO_SEG });
     }
     if (rota === "/api/avaliacao/iniciar" && req.method === "POST")
       return await iniciar(req);
@@ -7856,26 +7903,26 @@ async function api(req) {
       const b = await req.json().catch(() => ({}));
       const r = await tentarLogin(ipDe(req), String(b.usuario ?? ""), String(b.senha ?? ""));
       if (!r.token)
-        return erro5(r.erro ?? "Falha no login.", 401);
-      return json7({ ok: true }, 200, { "Set-Cookie": cookieSessao(r.token, req) });
+        return erro6(r.erro ?? "Falha no login.", 401);
+      return json8({ ok: true }, 200, { "Set-Cookie": cookieSessao(r.token, req) });
     }
     if (rota === "/api/admin/logout" && req.method === "POST")
-      return json7({ ok: true }, 200, { "Set-Cookie": cookieLimpo });
+      return json8({ ok: true }, 200, { "Set-Cookie": cookieLimpo });
     if (rota === "/api/admin/sessao")
-      return json7({ autenticado: !!await sessaoDe(req) });
+      return json8({ autenticado: !!await sessaoDe(req) });
     if (rota.startsWith("/api/admin/")) {
       const eu = await sessaoDe(req);
       if (!eu)
-        return erro5("Não autorizado.", 401);
+        return erro6("Não autorizado.", 401);
       if (rota === "/api/admin/senha" && req.method === "POST") {
         const b = await req.json().catch(() => ({}));
         const e = await alterarSenha(ipDe(req), eu.usuario, String(b.atual ?? ""), String(b.nova ?? ""));
-        return e ? erro5(e) : json7({ ok: true });
+        return e ? erro6(e) : json8({ ok: true });
       }
       if (eu.trocarSenha)
-        return json7({ erro: "É preciso definir uma nova senha antes de continuar.", trocarSenha: true }, 403);
+        return json8({ erro: "É preciso definir uma nova senha antes de continuar.", trocarSenha: true }, 403);
       if (/^\/api\/admin\/(colaboradores|questoes|usuarios|respostas)(\/|$)/.test(rota) && !eu.admin)
-        return erro5("Acesso restrito aos administradores.", 403);
+        return erro6("Acesso restrito aos administradores.", 403);
       const usr = await rotasUsuarios(req, rota, eu);
       if (usr)
         return usr;
@@ -7888,6 +7935,9 @@ async function api(req) {
       const ins = await rotasInsights(req, rota);
       if (ins)
         return ins;
+      const pref = await rotasPrefixos(req, rota);
+      if (pref)
+        return pref;
       const colab = await rotasColaboradores(req, rota);
       if (colab)
         return colab;
@@ -7896,20 +7946,20 @@ async function api(req) {
         return quest;
       if (rota === "/api/admin/registros") {
         const questoes = (await listarQuestoes()).map((q, i) => ({ id: q.id, numero: i + 1, enunciado: q.enunciado, ativa: q.ativa }));
-        return json7({ registros: await registros(), questoes, notaMinima: NOTA_MINIMA, eu: { nome: eu.nome, usuario: eu.usuario, admin: eu.admin, desenvolvedor: eu.desenvolvedor } });
+        return json8({ registros: await registros(), questoes, notaMinima: NOTA_MINIMA, eu: { nome: eu.nome, usuario: eu.usuario, admin: eu.admin, desenvolvedor: eu.desenvolvedor } });
       }
       const id = /^\/api\/admin\/foto\/([\w-]+)$/.exec(rota)?.[1];
       if (id) {
         const [f] = await sql`SELECT dados FROM escola_fotos WHERE id = ${id}`;
         if (!f)
-          return erro5("Foto não encontrada.", 404);
+          return erro6("Foto não encontrada.", 404);
         return new Response(Buffer.from(f.dados, "base64"), { headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=3600" } });
       }
     }
-    return erro5("Rota não encontrada.", 404);
+    return erro6("Rota não encontrada.", 404);
   } catch (e) {
     console.error(e);
-    return erro5("Erro interno. Tente novamente.", 500);
+    return erro6("Erro interno. Tente novamente.", 500);
   }
 }
 

@@ -11,6 +11,7 @@ import {
 } from "../../shared/constantes";
 import { Fundo, Logo, Rodape } from "../../components/Logo";
 import CapturaFoto from "./CapturaFoto";
+import PrefixoCombo from "./PrefixoCombo";
 import NomeCombo from "./NomeCombo";
 import { TemaBotao } from "../../lib/tema";
 import { AvisoOffline, InstalarBotao } from "../../lib/pwa";
@@ -58,11 +59,19 @@ export default function Avaliacao() {
   const [agora, setAgora] = useState(Date.now());
   const [tempoEsgotado, setTempoEsgotado] = useState(false);
   const [info, setInfo] = useState<{ total: number; notaMinima: number } | null>(null);
+  const [prefixos, setPrefixos] = useState<string[]>([]);
 
   useEffect(() => {
     fetch("/api/avaliacao/info")
       .then((r) => r.json())
       .then((d) => d?.total && setInfo({ total: d.total, notaMinima: d.notaMinima }))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    fetch("/api/prefixos")
+      .then((r) => r.json())
+      .then((d) => Array.isArray(d?.prefixos) && setPrefixos(d.prefixos))
       .catch(() => {});
   }, []);
 
@@ -91,7 +100,8 @@ export default function Avaliacao() {
   const setIdent = (p: Partial<Identificacao>) => atualizar({ ident: { ...ident, ...p } });
   const primeiroNome = ident.nome.trim().split(" ")[0] ?? "";
   const nomeOk = ident.nome.trim().split(/\s+/).filter((p) => p.length > 1).length >= 2;
-  const dadosOk = ident.matricula.trim() && ident.prefixo.trim() && ident.funcao.trim() && ident.base && ident.gerencia;
+  const prefixoOk = !prefixos.length || prefixos.includes(ident.prefixo);
+  const dadosOk = ident.matricula.trim() && ident.prefixo.trim() && prefixoOk && ident.funcao.trim() && ident.base && ident.gerencia;
   const respondidas = s.respostas.filter(Boolean).length;
 
   async function preencher(id: number, nome?: string) {
@@ -260,7 +270,7 @@ export default function Avaliacao() {
               </label>
               <label className="campo">
                 <span>Prefixo</span>
-                <input value={ident.prefixo} onChange={(e) => setIdent({ prefixo: e.target.value.toUpperCase() })} placeholder="Ex.: MA-MRA-E001M" autoCapitalize="characters" />
+                <PrefixoCombo valor={ident.prefixo} lista={prefixos} onChange={(v) => setIdent({ prefixo: v })} />
               </label>
             </div>
             <label className="campo">

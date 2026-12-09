@@ -144,6 +144,19 @@ export function iniciarBanco() {
 
     await sql`CREATE TABLE IF NOT EXISTS escola_meta (chave TEXT PRIMARY KEY, valor TEXT NOT NULL)`;
     await sql`ALTER TABLE escola_meta ENABLE ROW LEVEL SECURITY`;
+
+    // lista oficial de prefixos de equipe (o colaborador escolhe, não digita livremente)
+    await sql`CREATE TABLE IF NOT EXISTS escola_prefixos (prefixo TEXT PRIMARY KEY)`;
+    await sql`ALTER TABLE escola_prefixos ENABLE ROW LEVEL SECURITY`;
+    const [semPref] = (await sql`SELECT 1 AS x FROM escola_meta WHERE chave = 'prefixos_semente'`) as unknown[];
+    if (!semPref) {
+      // primeira carga: só o que já aparece no padrão MA-XXX-L000M nos cadastros e nas respostas
+      await sql`INSERT INTO escola_prefixos (prefixo)
+        SELECT DISTINCT upper(trim(p)) FROM (SELECT prefixo AS p FROM escola_colaboradores UNION ALL SELECT prefixo FROM escola_tentativas) t
+        WHERE upper(trim(p)) ~ '^MA-[A-Z]{3}-[A-Z][0-9]{3}M$' OR upper(trim(p)) = 'MA-BCB-003W'
+        ON CONFLICT (prefixo) DO NOTHING`;
+      await sql`INSERT INTO escola_meta (chave, valor) VALUES ('prefixos_semente', '1') ON CONFLICT (chave) DO NOTHING`;
+    }
     const [semente] = (await sql`SELECT valor FROM escola_meta WHERE chave = 'carga_forms'`) as { valor: string }[];
     const [{ n }] = (await sql`SELECT COUNT(*)::int AS n FROM escola_tentativas WHERE origem = 'importado'`) as { n: number }[];
     if (!semente) await sql`INSERT INTO escola_meta (chave, valor) VALUES ('carga_forms', '1') ON CONFLICT (chave) DO NOTHING`;
