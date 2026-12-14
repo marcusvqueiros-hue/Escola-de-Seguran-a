@@ -7,6 +7,7 @@ import { TemaBotao } from "../../lib/tema";
 import { TelaCheiaBotao } from "../../lib/tela-cheia";
 import { Icone, MenuLateral } from "./Menu";
 import Login from "./Login";
+import FotoSlide from "./FotoSlide";
 import { KpisAvaliacao, KpisEscola, PaginaAvaliacao, PaginaDetalhamento, PaginaEscola } from "./paginas";
 import Configuracao from "./Configuracao";
 import Questoes from "./Questoes";
@@ -37,6 +38,7 @@ const abaInicial = (): Aba => ABAS.find((a) => a.id === location.hash.slice(1))?
 const alterna = (lista: string[], v: string) => (lista.includes(v) ? lista.filter((x) => x !== v) : [...lista, v]);
 
 export default function Painel() {
+  const [fotoAberta, setFotoAberta] = useState(false);
   const [auth, setAuth] = useState<"checando" | "nao" | "trocar" | "sim">("checando");
   const [senhaAberta, setSenhaAberta] = useState(false);
   const [regs, setRegs] = useState<Registro[]>([]);
@@ -126,6 +128,14 @@ export default function Painel() {
   const anos = useMemo(() => anosDisponiveis(regs), [regs]);
   const situacoes = useMemo(() => [...new Set([...situacoesDisponiveis(regs), ...filtro.situacoes])], [regs, filtro.situacoes]);
   const filtrados = useMemo(() => filtrar(regs, filtro), [regs, filtro]);
+  const resumoFiltro = (f: Filtro) => {
+    const partes: string[] = [];
+    if (f.ano != null || f.mes != null) partes.push(`Período: ${[f.mes != null ? MESES_LONGO[f.mes] : null, f.ano].filter((x) => x != null).join(" ")}`);
+    for (const [rotulo, lista] of [["Gerência", f.gerencias], ["Base", f.bases], ["Coordenador", f.coordenadores], ["Situação", f.situacoes]] as const)
+      if (lista.length) partes.push(`${rotulo}: ${lista.join(", ")}`);
+    if (f.pessoas.length) partes.push(`${f.pessoas.length} colaborador(es) selecionado(s)`);
+    return partes.length ? partes : ["Todos os dados"];
+  };
   const nAtivos = (filtro.ano != null ? 1 : 0) + (filtro.mes != null ? 1 : 0) + filtro.gerencias.length + filtro.bases.length + filtro.coordenadores.length + filtro.pessoas.length + filtro.situacoes.length;
   const ativo = filtro.ano != null || filtro.mes != null || filtro.gerencias.length > 0 || filtro.bases.length > 0 || filtro.coordenadores.length > 0 || filtro.pessoas.length > 0 || filtro.situacoes.length > 0;
 
@@ -180,6 +190,12 @@ export default function Painel() {
             <Icone nome="atualizar" />
             <span>Atualizar</span>
           </button>
+          {(aba === "escola" || aba === "avaliacao") && (
+            <button type="button" className="atualizar-btn" onClick={() => setFotoAberta(true)} title="Gerar imagem 16:9 para o PowerPoint" aria-label="Foto para apresentação">
+              <Icone nome="camera" />
+              <span>Foto para slide</span>
+            </button>
+          )}
           <TelaCheiaBotao />
           <TemaBotao />
         </div>
@@ -246,6 +262,27 @@ export default function Painel() {
       </div>
 
       {erro && <p className="erro-msg centro">{erro}</p>}
+
+      {fotoAberta && (aba === "escola" || aba === "avaliacao") && (
+        <FotoSlide
+          titulo={aba === "escola" ? "Escola de Segurança" : "Escola de Segurança · Avaliação"}
+          subtitulo={[...resumoFiltro(filtro), `Atualizado em ${atualizado?.toLocaleDateString("pt-BR") ?? ""}`].join("  ·  ")}
+          arquivo={`${aba === "escola" ? "escola-de-seguranca" : "avaliacao"}-${new Date().toISOString().slice(0, 10)}.png`}
+          onFechar={() => setFotoAberta(false)}
+        >
+          {aba === "escola" ? (
+            <>
+              <KpisEscola regs={filtrados} />
+              <PaginaEscola todos={regs} filtro={filtro} onFiltro={() => {}} />
+            </>
+          ) : (
+            <>
+              <KpisAvaliacao regs={filtrados} />
+              <PaginaAvaliacao todos={regs} filtro={filtro} onFiltro={() => {}} />
+            </>
+          )}
+        </FotoSlide>
+      )}
 
       <div className="conteudo" key={aba}>
         {aba === "escola" && <PaginaEscola todos={regs} filtro={filtro} onFiltro={setFiltro} />}

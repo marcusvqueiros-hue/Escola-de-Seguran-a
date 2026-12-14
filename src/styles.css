@@ -1141,3 +1141,23 @@ button.kpi.clicavel.on { box-shadow: inset 0 0 0 1.5px var(--cor, var(--serie));
 .prefixos-lista { list-style: none; margin: 10px 0 0; padding: 0; max-height: 46dvh; overflow: auto; display: grid; gap: 4px; }
 .prefixos-lista li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); font-variant-numeric: tabular-nums; }
 .prefixos-lista li.vazio { justify-content: center; color: var(--muted); }
+
+/* ---------- foto 16:9 para apresentação ---------- */
+.slide-fora { position: fixed; left: -20000px; top: 0; pointer-events: none; }
+.slide.app-painel { box-sizing: border-box; width: 1600px; height: 900px; max-width: none; margin: 0; padding: 20px 26px 22px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; background: var(--bg, var(--fundo)); color: var(--texto); }
+.slide .slide-topo { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; }
+.slide .slide-topo h1 { font-size: 30px; margin: 0; }
+.slide .slide-topo small { font-size: 14px; color: var(--muted); text-align: right; }
+.slide .kpis { flex: none; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+.slide .kpi strong { font-size: 34px !important; }
+.slide .grade-painel { flex: 1 1 0; min-height: 0; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.slide .grade-painel > .card, .slide .grade-painel > .card:not(.alta) { grid-column: span 1 !important; min-height: 0; padding: 10px 14px 8px; overflow: hidden; }
+.slide .grade-painel > .card.larga { grid-column: span 2 !important; }
+.slide .grade-painel > .card.alta { grid-column: 4 !important; grid-row: 1 / span 3 !important; order: 0 !important; }
+.slide .card h3 { font-size: 15px; margin-bottom: 2px; }
+.slide .card .card-corpo { flex: 1 1 0 !important; height: auto !important; min-height: 0 !important; overflow: hidden; }
+.slide .card-icones { display: none; }
+.slide .lista { overflow: hidden; }
+.slide-previa { aspect-ratio: 16 / 9; width: 100%; display: grid; place-items: center; border-radius: 12px; overflow: hidden; background: var(--trilho); color: var(--muted); }
+.slide-previa img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.barra-acoes a.btn-mini { text-decoration: none; display: inline-flex; align-items: center; }
