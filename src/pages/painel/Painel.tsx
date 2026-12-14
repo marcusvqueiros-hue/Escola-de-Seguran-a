@@ -174,7 +174,7 @@ export default function Painel() {
     />
     {senhaAberta && <JanelaSenha onFechar={() => setSenhaAberta(false)} />}
     <div className="painel-corpo">
-    <main className="app-painel">
+    <main className={`app-painel ${aba === "escola" || aba === "avaliacao" ? "uma-tela" : ""}`}>
       <AvisoOffline />
       <div className="topo-fixo">
       <header className="cabecalho">

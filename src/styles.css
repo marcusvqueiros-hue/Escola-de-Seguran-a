@@ -1161,3 +1161,30 @@ button.kpi.clicavel.on { box-shadow: inset 0 0 0 1.5px var(--cor, var(--serie));
 .slide-previa { aspect-ratio: 16 / 9; width: 100%; display: grid; place-items: center; border-radius: 12px; overflow: hidden; background: var(--trilho); color: var(--muted); }
 .slide-previa img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .barra-acoes a.btn-mini { text-decoration: none; display: inline-flex; align-items: center; }
+
+/* ---------- Escola e Avaliação: relatório inteiro numa tela, sem rolagem ---------- */
+@media (min-width: 1100px) and (min-height: 560px) {
+  .app-painel.uma-tela { box-sizing: border-box; height: 100dvh; display: flex; flex-direction: column; padding-bottom: 10px; overflow-y: auto; }
+  .app-painel.uma-tela > .topo-fixo { flex: none; position: static; box-shadow: none; margin-top: 0; padding: 0; }
+  .app-painel.uma-tela > .conteudo { flex: 1 0 0; min-height: 440px; margin-top: 10px; }
+  .app-painel.uma-tela > .rodape { display: none; } /* o crédito já está no menu */
+  .uma-tela .topo-fixo .kpi { padding: 6px 14px 8px; }
+  .uma-tela .topo-fixo .kpi strong { font-size: clamp(20px, 3.2vh, 28px); }
+  .uma-tela .grade-painel { height: 100%; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .uma-tela .grade-painel > .card, .uma-tela .grade-painel > .card:not(.alta) { grid-column: span 1; min-height: 0; padding: 8px 12px 6px; overflow: hidden; }
+  .uma-tela .grade-painel > .card.larga { grid-column: span 2; }
+  .uma-tela .grade-painel > .card.alta { grid-column: 4; grid-row: 1 / span 3; order: 0; }
+  .uma-tela .card h3 { font-size: 14px; margin-bottom: 0; }
+  .uma-tela .card-tab { width: 24px; height: 24px; font-size: 12px; }
+  .uma-tela .card .card-corpo { flex: 1 1 0; height: auto !important; min-height: 0 !important; }
+  .uma-tela .card.alta .card-corpo { overflow: hidden; }
+  .uma-tela .card-corpo .tabela-dados { height: 100%; max-height: none; overflow: auto; }
+}
+/* telas baixas: o menu rola em vez de espremer a marca sobre os itens */
+.menu-interno > * { flex-shrink: 0; }
+@media (min-width: 901px) and (max-height: 760px) {
+  .menu-interno { gap: 10px; padding-top: 10px; padding-bottom: 8px; }
+  .menu-nav { gap: 1px; }
+  .menu-item { height: 34px; font-size: 13px; }
+  .menu-credito { margin-top: 0; padding-top: 6px; }
+}
