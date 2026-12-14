@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTema } from "../../lib/tema";
 import type { Interacao } from "./cruzar";
 import { Info, type InfoTexto } from "./Info";
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Label, Legend, LabelList, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, Bar, BarChart, Cell, Label, Legend, LabelList, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 /** Papéis de cor usados no HTML (valem nos dois temas via CSS). */
 export const COR = {
@@ -149,7 +149,6 @@ export function Colunas({ dados, chave = "valor", formato, max, inter }: { dados
   return (
     <ResponsiveContainer width="100%" height="100%">
       <BarChart data={dados} margin={{ top: 22, right: 8, left: 8, bottom: 0 }} barCategoryGap="28%" onClick={porClique(dados, inter)} style={inter ? { cursor: "pointer" } : undefined}>
-        <CartesianGrid vertical={false} stroke={p.grade} />
         <XAxis dataKey="nome" {...p.eixoX} interval={0} />
         <YAxis hide domain={[0, max ?? "auto"]} />
         <Tooltip {...p.tooltip} formatter={(v: any) => fmtv(v)} />
@@ -169,7 +168,6 @@ export function ColunasDuplas({ dados, inter }: { dados: Linha[]; inter?: Intera
   return (
     <ResponsiveContainer width="100%" height="100%">
       <BarChart data={dados} margin={{ top: 22, right: 8, left: 8, bottom: 0 }} barGap={2} barCategoryGap="26%" onClick={porClique(dados, inter)} style={inter ? { cursor: "pointer" } : undefined}>
-        <CartesianGrid vertical={false} stroke={p.grade} />
         <XAxis dataKey="nome" {...p.eixoX} interval={0} />
         <YAxis hide />
         <Tooltip {...p.tooltip} />
@@ -195,7 +193,6 @@ export function ColunasPares({ dados, series }: { dados: Linha[]; series: { chav
   return (
     <ResponsiveContainer width="100%" height="100%">
       <BarChart data={dados} margin={{ top: 22, right: 8, left: 8, bottom: 0 }} barGap={2} barCategoryGap="22%">
-        <CartesianGrid vertical={false} stroke={p.grade} />
         <XAxis dataKey="nome" {...p.eixoX} interval={0} />
         <YAxis hide />
         <Tooltip {...p.tooltip} />
@@ -220,7 +217,6 @@ export function Linhas({ dados, chave = "valor", inter }: { dados: Linha[]; chav
   return (
     <ResponsiveContainer width="100%" height="100%">
       <AreaChart data={dados} margin={{ top: 26, right: 28, left: 28, bottom: 4 }} onClick={porClique(dados, inter, { esq: 28, dir: 28 }, true)} style={inter ? { cursor: "pointer" } : undefined}>
-        <CartesianGrid vertical={false} stroke={p.grade} />
         <XAxis dataKey="nome" {...p.eixoX} interval={0} />
         <YAxis hide domain={[0, "auto"]} />
         <Tooltip {...p.tooltip} cursor={{ stroke: p.eixo, strokeWidth: 1 }} />
