@@ -19,6 +19,7 @@ export default function CapturaFoto({ nome, matricula, enviando, erroEnvio, onCo
   const [erroLocal, setErroLocal] = useState<string | null>(null);
   const [buscandoLocal, setBuscandoLocal] = useState(true);
   const [agora, setAgora] = useState(new Date());
+  const [proporcao, setProporcao] = useState(4 / 3);
   const [foto, setFoto] = useState<{ url: string; quando: Date } | null>(null);
 
   const buscarLocal = () => {
@@ -46,7 +47,7 @@ export default function CapturaFoto({ nome, matricula, enviando, erroEnvio, onCo
       return;
     }
     navigator.mediaDevices
-      .getUserMedia({ video: { facingMode: { ideal: frente ? "user" : "environment" }, width: { ideal: 1280 }, height: { ideal: 720 }, aspectRatio: { ideal: 16 / 9 } }, audio: false })
+      .getUserMedia({ video: { facingMode: { ideal: frente ? "user" : "environment" }, width: { ideal: 1280 } }, audio: false })
       .then((s) => {
         if (cancelado) return s.getTracks().forEach((t) => t.stop());
         streamRef.current = s;
@@ -78,6 +79,7 @@ export default function CapturaFoto({ nome, matricula, enviando, erroEnvio, onCo
     const img = new Image();
     img.onload = () => {
       const quando = new Date();
+      setProporcao(img.naturalWidth / img.naturalHeight);
       setFoto({ url: carimbar(img, img.naturalWidth, img.naturalHeight, { quando, local, nome, matricula }), quando });
       URL.revokeObjectURL(img.src);
     };
@@ -88,7 +90,7 @@ export default function CapturaFoto({ nome, matricula, enviando, erroEnvio, onCo
 
   return (
     <div className="foto">
-      <div className={`visor ${foto ? "tirada" : ""}`}>
+      <div className={`visor ${foto ? "tirada" : ""}`} style={{ aspectRatio: proporcao }}>
         {foto ? (
           <img src={foto.url} alt="Foto carimbada" />
         ) : (
@@ -98,6 +100,7 @@ export default function CapturaFoto({ nome, matricula, enviando, erroEnvio, onCo
               playsInline
               muted
               className={frente ? "espelho" : ""}
+              onLoadedMetadata={(e) => e.currentTarget.videoWidth && setProporcao(e.currentTarget.videoWidth / e.currentTarget.videoHeight)}
             />
             {!cameraOk && <div className="visor-vazio">{erroCamera ?? "Abrindo a câmera…"}</div>}
             {cameraOk && (

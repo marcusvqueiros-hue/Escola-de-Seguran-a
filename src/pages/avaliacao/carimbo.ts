@@ -64,25 +64,23 @@ function quebrar(ctx: CanvasRenderingContext2D, texto: string, largura: number) 
   return linhas;
 }
 
-/** Recorta o centro em 16:9 (largura ≤ 1280), aplica o carimbo de data/hora/local e devolve um JPEG em data URL. */
+/** Redimensiona (lado maior ≤ 1280), aplica o carimbo de data/hora/local e devolve um JPEG em data URL. */
 export function carimbar(
   fonte: CanvasImageSource,
   largura: number,
   altura: number,
   info: { quando: Date; local: Local; nome: string; matricula: string },
 ) {
-  // mesmo recorte que a pré-visualização mostra (object-fit: cover)
-  const rw = Math.min(largura, (altura * 16) / 9);
-  const rh = (rw * 9) / 16;
-  const w = Math.round(Math.min(1280, Math.max(720, rw)));
-  const h = Math.round((w * 9) / 16);
+  const esc = Math.min(1, 1280 / Math.max(largura, altura));
+  const w = Math.round(largura * esc);
+  const h = Math.round(altura * esc);
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
   const ctx = c.getContext("2d")!;
-  ctx.drawImage(fonte, (largura - rw) / 2, (altura - rh) / 2, rw, rh, 0, 0, w, h);
+  ctx.drawImage(fonte, 0, 0, w, h);
 
-  const f = Math.max(14, Math.round(w * 0.022));
+  const f = Math.max(14, Math.round(w * 0.026));
   const pad = Math.round(f * 0.8);
   ctx.textBaseline = "top";
 
