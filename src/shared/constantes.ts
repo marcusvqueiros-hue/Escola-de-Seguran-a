@@ -47,6 +47,7 @@ export interface Registro extends Identificacao {
   acertos: boolean[];
   nota: number;
   aprovado: boolean;
+  avaliado: boolean; // false: participou do treinamento, mas não há prova (histórico do BI anterior)
   horas: number;
   coordenador: string;
   situacao: string; // situação do colaborador no cadastro (ATIVO, FÉRIAS...) ou SEM CADASTRO

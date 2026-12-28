@@ -30,7 +30,8 @@ export async function registros(): Promise<Registro[]> {
       acertos,
       // nota de 0 a 10, qualquer que seja o número de questões da época
       nota: total === 10 ? pontos : Math.round((pontos / total) * 1000) / 100,
-      aprovado: pontos >= notaMinima(total),
+      aprovado: acertos.length > 0 && pontos >= notaMinima(total),
+      avaliado: acertos.length > 0,
       horas: HORAS_POR_PARTICIPACAO,
       coordenador: cadastro.get(chaveNome(l.nome))?.gerente || gerenteDe(l.gerencia, l.base),
       situacao: cadastro.get(chaveNome(l.nome))?.situacao ?? "SEM CADASTRO",

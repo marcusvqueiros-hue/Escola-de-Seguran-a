@@ -86,14 +86,14 @@ export async function rotasInsights(req: Request, rota: string): Promise<Respons
   const dMax = notifEscopo.reduce((a, n) => (n.data > a ? n.data : a), "0000-01-01");
 
   // ---------- pessoas ----------
-  type Participante = { nome: string; base: string; gerencia: string; coordenador: string; dias: string[]; ultimaAprovada: boolean; ultimoDia: string };
+  type Participante = { nome: string; base: string; gerencia: string; coordenador: string; dias: string[]; ultimaAprovada: boolean | null; ultimoDia: string };
   const agruparEscola = (lista: typeof regs) => {
     const m = new Map<string, Participante>();
     for (const x of [...lista].sort((a, b) => Date.parse(a.data) - Date.parse(b.data))) {
       const k = chaveNome(x.nome);
-      const p = m.get(k) ?? { nome: x.nome, base: x.base, gerencia: x.gerencia, coordenador: x.coordenador, dias: [], ultimaAprovada: x.aprovado, ultimoDia: "" };
+      const p = m.get(k) ?? { nome: x.nome, base: x.base, gerencia: x.gerencia, coordenador: x.coordenador, dias: [], ultimaAprovada: null, ultimoDia: "" };
       p.dias.push(dia(x.data));
-      Object.assign(p, { nome: x.nome, base: x.base, gerencia: x.gerencia, coordenador: x.coordenador, ultimaAprovada: x.aprovado, ultimoDia: dia(x.data) });
+      Object.assign(p, { nome: x.nome, base: x.base, gerencia: x.gerencia, coordenador: x.coordenador, ultimaAprovada: x.avaliado ? x.aprovado : p.ultimaAprovada, ultimoDia: dia(x.data) });
       m.set(k, p);
     }
     return m;
@@ -211,9 +211,10 @@ export async function rotasInsights(req: Request, rota: string): Promise<Respons
 
   // ---------- programa ----------
   const aprovadas = regs.filter((r) => r.aprovado).length;
-  const mediaNota = regs.length ? regs.reduce((a, r) => a + r.nota, 0) / regs.length : 0;
+  const avaliados = regs.filter((r) => r.avaliado);
+  const mediaNota = avaliados.length ? avaliados.reduce((a, r) => a + r.nota, 0) / avaliados.length : 0;
   const repetentes = [...escolaMes.values()].filter((p) => p.dias.length > 1).length;
-  const reprovadosSemNova = [...escola.values()].filter((p) => !p.ultimaAprovada);
+  const reprovadosSemNova = [...escola.values()].filter((p) => p.ultimaAprovada === false);
 
   const erros = questoes
     .map((q, i) => {
@@ -380,7 +381,7 @@ export async function rotasInsights(req: Request, rota: string): Promise<Respons
     return { numero: i + 1, enunciado: q.enunciado, tema: temaDe(`${q.enunciado} ${q.opcoes.join(" ")}`).nome, aplicadas: aplic, taxaErro, nivel, repeteDe: igual >= 0 ? igual + 1 : null };
   });
   const ab = new Map<string, { n: number; ok: number; soma: number }>();
-  for (const r of regs) { if (!r.base) continue; const v = ab.get(r.base) ?? { n: 0, ok: 0, soma: 0 }; v.n++; if (r.aprovado) v.ok++; v.soma += r.nota; ab.set(r.base, v); }
+  for (const r of avaliados) { if (!r.base) continue; const v = ab.get(r.base) ?? { n: 0, ok: 0, soma: 0 }; v.n++; if (r.aprovado) v.ok++; v.soma += r.nota; ab.set(r.base, v); }
   const aprovacaoPorBase = [...ab].map(([nome, v]) => ({ nome, participacoes: v.n, aprovacao: pct(v.ok, v.n), media: Math.round((v.soma / v.n) * 100) / 100 })).sort((a, b) => b.participacoes - a.participacoes);
 
   // ritmo: quantas pessoas novas por mês e quanto falta para atender quem tem 2+ notificações
@@ -603,7 +604,7 @@ export async function rotasInsights(req: Request, rota: string): Promise<Respons
 
   // ---------- resumo executivo: o essencial em poucas frases ----------
   const resumo: { tipo: "alerta" | "oportunidade" | "positivo" | "neutro"; texto: string }[] = [];
-  resumo.push({ tipo: "neutro", texto: `${fmt(escolaMes.size)} colaboradores participaram da Escola${fMes ? " no mês" : ""} (${pct(escolaMes.size, efetivoN)}% do efetivo cadastrado), com aprovação de ${pct(aprovadas, regs.length)}% nas participações.` });
+  resumo.push({ tipo: "neutro", texto: `${fmt(escolaMes.size)} colaboradores participaram da Escola${fMes ? " no mês" : ""} (${pct(escolaMes.size, efetivoN)}% do efetivo cadastrado), com aprovação de ${pct(aprovadas, avaliados.length)}% nas participações.` });
   if (disponivel) {
     resumo.push({
       tipo: funil.coberturaNotificados < 25 ? "alerta" : "neutro",
@@ -654,7 +655,7 @@ export async function rotasInsights(req: Request, rota: string): Promise<Respons
       participantes: escolaMes.size,
       efetivo: efetivoN,
       cobertura: pct(escola.size, efetivoN),
-      aprovacao: pct(aprovadas, regs.length),
+      aprovacao: pct(aprovadas, avaliados.length),
       mediaNota: Math.round(mediaNota * 100) / 100,
       repetentes,
       reprovadosSemNova: reprovadosSemNova.length,

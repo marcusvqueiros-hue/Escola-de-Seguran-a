@@ -75,13 +75,14 @@ export function participacoes(regs: Registro[]) {
   }).sort((a, b) => b.qtd - a.qtd || a.nome.localeCompare(b.nome));
 }
 
-export function resumoAvaliacao(regs: Registro[]) {
+export function resumoAvaliacao(todos: Registro[]) {
+  const regs = todos.filter((r) => r.avaliado);
   const aprovados = regs.filter((r) => r.aprovado).length;
   return { avaliados: regs.length, aprovados, reprovados: regs.length - aprovados, media: media(regs.map((r) => r.nota)) };
 }
 
 export function mediaPorPessoa(regs: Registro[]) {
-  return agrupar(regs, (r) => chaveNome(r.nome), (rs) => ({ nome: rs[0]!.nome, media: media(rs.map((r) => r.nota)), tentativas: rs.length })).sort(
+  return agrupar(regs.filter((r) => r.avaliado), (r) => chaveNome(r.nome), (rs) => ({ nome: rs[0]!.nome, media: media(rs.map((r) => r.nota)), tentativas: rs.length })).sort(
     (a, b) => b.media - a.media || a.nome.localeCompare(b.nome),
   );
 }

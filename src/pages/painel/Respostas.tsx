@@ -4,7 +4,7 @@ import { chaveNome } from "../../shared/texto";
 import { Janela } from "./Configuracao";
 
 interface Linha extends Registro {
-  origem: "app" | "importado";
+  origem: "app" | "importado" | "bi";
   iniciadaEm: string | null;
   duracaoSeg: number | null;
 }
@@ -90,7 +90,7 @@ export default function Respostas({ onAlterou }: { onAlterou: () => void }) {
         (!q || chaveNome(r.nome).includes(q) || r.matricula.includes(busca.trim()) || chaveNome(r.prefixo).includes(q)) &&
         (!fBase || r.base === fBase) &&
         (!fGerencia || r.gerencia === fGerencia) &&
-        (!fResultado || (fResultado === "aprovado" ? r.aprovado : !r.aprovado)) &&
+        (!fResultado || (r.avaliado && (fResultado === "aprovado" ? r.aprovado : !r.aprovado))) &&
         (!fOrigem || r.origem === fOrigem) &&
         (ini == null || t >= ini) &&
         (fim == null || t <= fim)
@@ -102,8 +102,9 @@ export default function Respostas({ onAlterou }: { onAlterou: () => void }) {
   const paginas = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA));
   const visiveis = filtrados.slice(pagina * POR_PAGINA, (pagina + 1) * POR_PAGINA);
   const filtrando = !!(busca || fBase || fGerencia || fResultado || fOrigem || de || ate);
-  const aprovados = filtrados.filter((r) => r.aprovado).length;
-  const media = filtrados.length ? filtrados.reduce((a, r) => a + r.nota, 0) / filtrados.length : 0;
+  const comProva = filtrados.filter((r) => r.avaliado);
+  const aprovados = comProva.filter((r) => r.aprovado).length;
+  const media = comProva.length ? comProva.reduce((a, r) => a + r.nota, 0) / comProva.length : 0;
 
   const todosDaPagina = visiveis.length > 0 && visiveis.every((r) => marcados.has(r.id));
   const alternarPagina = () =>
@@ -153,11 +154,11 @@ export default function Respostas({ onAlterou }: { onAlterou: () => void }) {
         SITUAÇÃO: r.situacao,
         ACERTOS: pontos(r),
         QUESTÕES: r.acertos.length,
-        NOTA: r.nota,
-        RESULTADO: r.aprovado ? "Aprovado" : "Reprovado",
+        NOTA: r.avaliado ? r.nota : "",
+        RESULTADO: !r.avaliado ? "Sem prova" : r.aprovado ? "Aprovado" : "Reprovado",
         "DURAÇÃO (min)": r.duracaoSeg != null ? Math.round(r.duracaoSeg / 60) : "",
         LOCAL: r.local ?? "",
-        ORIGEM: r.origem === "app" ? "Aplicativo" : "Forms",
+        ORIGEM: r.origem === "app" ? "Aplicativo" : r.origem === "bi" ? "BI anterior" : "Forms",
       };
       // uma coluna por questão: a alternativa marcada, com ✗ quando errou
       for (const q of questoes) {
@@ -188,7 +189,7 @@ export default function Respostas({ onAlterou }: { onAlterou: () => void }) {
       <div className="kpis">
         <div className="kpi" style={{ ["--cor" as string]: "var(--serie)" }}><span>Registros{filtrando ? " (filtrados)" : ""}</span><strong>{filtrados.length}</strong></div>
         <div className="kpi" style={{ ["--cor" as string]: "var(--good)" }}><span>Aprovados</span><strong>{aprovados}</strong></div>
-        <div className="kpi" style={{ ["--cor" as string]: "var(--crit)" }}><span>Reprovados</span><strong>{filtrados.length - aprovados}</strong></div>
+        <div className="kpi" style={{ ["--cor" as string]: "var(--crit)" }}><span>Reprovados</span><strong>{comProva.length - aprovados}</strong></div>
         <div className="kpi" style={{ ["--cor" as string]: "var(--neutro)" }}><span>Média de notas</span><strong>{media.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></div>
       </div>
 
@@ -211,6 +212,7 @@ export default function Respostas({ onAlterou }: { onAlterou: () => void }) {
           <select value={fOrigem} onChange={(e) => setFOrigem(e.target.value)} aria-label="Origem">
             <option value="">Todas as origens</option>
             <option value="importado">Forms</option>
+            <option value="bi">BI anterior</option>
             <option value="app">Aplicativo</option>
           </select>
           <label className="data-filtro"><span>De</span><input type="date" value={de} onChange={(e) => setDe(e.target.value)} /></label>
@@ -251,10 +253,10 @@ export default function Respostas({ onAlterou }: { onAlterou: () => void }) {
                   <td data-rotulo="Prefixo">{r.prefixo}</td>
                   <td data-rotulo="Base">{r.base}</td>
                   <td data-rotulo="Gerência">{r.gerencia}</td>
-                  <td data-rotulo="Acertos">{pontos(r)}/{r.acertos.length}</td>
-                  <td data-rotulo="Nota">{r.nota.toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}</td>
-                  <td data-rotulo="Resultado"><span className={`selo-sit ${r.aprovado ? "ok" : "no"}`}>{r.aprovado ? "Aprovado" : "Reprovado"}</span></td>
-                  <td data-rotulo="Origem">{r.origem === "app" ? "App" : "Forms"}</td>
+                  <td data-rotulo="Acertos">{r.avaliado ? `${pontos(r)}/${r.acertos.length}` : "—"}</td>
+                  <td data-rotulo="Nota">{r.avaliado ? r.nota.toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 2 }) : "—"}</td>
+                  <td data-rotulo="Resultado"><span className={`selo-sit ${!r.avaliado ? "" : r.aprovado ? "ok" : "no"}`}>{!r.avaliado ? "Sem prova" : r.aprovado ? "Aprovado" : "Reprovado"}</span></td>
+                  <td data-rotulo="Origem">{r.origem === "app" ? "App" : r.origem === "bi" ? "BI anterior" : "Forms"}</td>
                   <td className="acoes-linha">
                     <button title="Ver respostas e editar" aria-label={`Ver ou editar o registro de ${r.nome}`} onClick={() => setModal({ tipo: "editar", r })}>✎</button>
                     <button title="Excluir registro" aria-label={`Excluir o registro de ${r.nome}`} className="perigo" onClick={() => setModal({ tipo: "excluir", ids: [r.id], rotulo: `o registro de ${r.nome} (${dataHora(r.data)})` })}>🗑</button>

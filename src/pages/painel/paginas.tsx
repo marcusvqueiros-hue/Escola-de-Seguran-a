@@ -90,7 +90,9 @@ export function PaginaEscola(props: PropsCruzadas) {
 }
 
 export function PaginaAvaliacao(props: PropsCruzadas) {
-  const { dados, inter } = useCruzado(props);
+  // participações sem prova não são aprovação nem reprovação
+  const avaliados = useMemo(() => props.todos.filter((r) => r.avaliado), [props.todos]);
+  const { dados, inter } = useCruzado({ ...props, todos: avaliados });
   const split = (rs: Registro[]) => ({ aprovados: rs.filter((x) => x.aprovado).length, reprovados: rs.filter((x) => !x.aprovado).length });
   const total = (x: { aprovados: number; reprovados: number }) => x.aprovados + x.reprovados;
   const meses = porMes(dados("mes"), split);

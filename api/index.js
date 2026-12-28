@@ -6737,7 +6737,8 @@ async function registros() {
       respostas,
       acertos,
       nota: total === 10 ? pontos : Math.round(pontos / total * 1000) / 100,
-      aprovado: pontos >= notaMinima(total),
+      aprovado: acertos.length > 0 && pontos >= notaMinima(total),
+      avaliado: acertos.length > 0,
       horas: HORAS_POR_PARTICIPACAO,
       coordenador: cadastro.get(chaveNome(l.nome))?.gerente || gerenteDe(l.gerencia, l.base),
       situacao: cadastro.get(chaveNome(l.nome))?.situacao ?? "SEM CADASTRO",
@@ -6943,9 +6944,9 @@ async function rotasInsights(req, rota) {
     const m = new Map;
     for (const x of [...lista].sort((a, b) => Date.parse(a.data) - Date.parse(b.data))) {
       const k = chaveNome(x.nome);
-      const p = m.get(k) ?? { nome: x.nome, base: x.base, gerencia: x.gerencia, coordenador: x.coordenador, dias: [], ultimaAprovada: x.aprovado, ultimoDia: "" };
+      const p = m.get(k) ?? { nome: x.nome, base: x.base, gerencia: x.gerencia, coordenador: x.coordenador, dias: [], ultimaAprovada: null, ultimoDia: "" };
       p.dias.push(dia(x.data));
-      Object.assign(p, { nome: x.nome, base: x.base, gerencia: x.gerencia, coordenador: x.coordenador, ultimaAprovada: x.aprovado, ultimoDia: dia(x.data) });
+      Object.assign(p, { nome: x.nome, base: x.base, gerencia: x.gerencia, coordenador: x.coordenador, ultimaAprovada: x.avaliado ? x.aprovado : p.ultimaAprovada, ultimoDia: dia(x.data) });
       m.set(k, p);
     }
     return m;
@@ -7066,9 +7067,10 @@ async function rotasInsights(req, rota) {
   const porBase = cobertura("base");
   const porGerencia = cobertura("gerencia");
   const aprovadas = regs.filter((r) => r.aprovado).length;
-  const mediaNota = regs.length ? regs.reduce((a, r) => a + r.nota, 0) / regs.length : 0;
+  const avaliados = regs.filter((r) => r.avaliado);
+  const mediaNota = avaliados.length ? avaliados.reduce((a, r) => a + r.nota, 0) / avaliados.length : 0;
   const repetentes = [...escolaMes.values()].filter((p) => p.dias.length > 1).length;
-  const reprovadosSemNova = [...escola.values()].filter((p) => !p.ultimaAprovada);
+  const reprovadosSemNova = [...escola.values()].filter((p) => p.ultimaAprovada === false);
   const erros = questoes.map((q, i) => {
     let aplic = 0, err = 0;
     for (const r of regs) {
@@ -7229,7 +7231,7 @@ async function rotasInsights(req, rota) {
     return { numero: i + 1, enunciado: q.enunciado, tema: temaDe(`${q.enunciado} ${q.opcoes.join(" ")}`).nome, aplicadas: aplic, taxaErro, nivel, repeteDe: igual >= 0 ? igual + 1 : null };
   });
   const ab = new Map;
-  for (const r of regs) {
+  for (const r of avaliados) {
     if (!r.base)
       continue;
     const v = ab.get(r.base) ?? { n: 0, ok: 0, soma: 0 };
@@ -7473,7 +7475,7 @@ async function rotasInsights(req, rota) {
     });
   }
   const resumo = [];
-  resumo.push({ tipo: "neutro", texto: `${fmt(escolaMes.size)} colaboradores participaram da Escola${fMes ? " no mês" : ""} (${pct(escolaMes.size, efetivoN)}% do efetivo cadastrado), com aprovação de ${pct(aprovadas, regs.length)}% nas participações.` });
+  resumo.push({ tipo: "neutro", texto: `${fmt(escolaMes.size)} colaboradores participaram da Escola${fMes ? " no mês" : ""} (${pct(escolaMes.size, efetivoN)}% do efetivo cadastrado), com aprovação de ${pct(aprovadas, avaliados.length)}% nas participações.` });
   if (disponivel) {
     resumo.push({
       tipo: funil.coberturaNotificados < 25 ? "alerta" : "neutro",
@@ -7524,7 +7526,7 @@ async function rotasInsights(req, rota) {
       participantes: escolaMes.size,
       efetivo: efetivoN,
       cobertura: pct(escola.size, efetivoN),
-      aprovacao: pct(aprovadas, regs.length),
+      aprovacao: pct(aprovadas, avaliados.length),
       mediaNota: Math.round(mediaNota * 100) / 100,
       repetentes,
       reprovadosSemNova: reprovadosSemNova.length
