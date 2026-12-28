@@ -123,14 +123,14 @@ export async function api(req: Request): Promise<Response> {
       const padrao = `%${seguro}%`;
       const inicio = `${seguro}%`;
       const rs = digitos
-        ? await sql`SELECT id, nome, base, matricula FROM escola_colaboradores WHERE matricula LIKE ${inicio} ORDER BY matricula LIMIT 8`
-        : await sql`SELECT id, nome, base, matricula FROM escola_colaboradores WHERE nome_norm LIKE ${padrao}
+        ? await sql`SELECT id, nome, base, matricula FROM escola_colaboradores WHERE matricula LIKE ${inicio} AND COALESCE(situacao, '') <> 'DESLIGADO' ORDER BY matricula LIMIT 8`
+        : await sql`SELECT id, nome, base, matricula FROM escola_colaboradores WHERE nome_norm LIKE ${padrao} AND COALESCE(situacao, '') <> 'DESLIGADO'
                     ORDER BY (nome_norm LIKE ${inicio}) DESC, nome_norm LIMIT 8`;
       return json({ resultados: rs });
     }
     const colab = /^\/api\/colaboradores\/(\d+)$/.exec(rota)?.[1];
     if (colab && req.method === "GET") {
-      const [c] = (await sql`SELECT nome, matricula, prefixo, funcao, base, gerencia FROM escola_colaboradores WHERE id = ${Number(colab)}`) as any[];
+      const [c] = (await sql`SELECT nome, matricula, prefixo, funcao, base, gerencia FROM escola_colaboradores WHERE id = ${Number(colab)} AND COALESCE(situacao, '') <> 'DESLIGADO'`) as any[];
       return c ? json(c) : erro("Colaborador não encontrado.", 404);
     }
     // figura da questão: aberta para quem faz a avaliação
