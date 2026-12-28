@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BASES, GERENCIAS, type Eu, type QuestaoResumo, type Registro } from "../../shared/constantes";
 import { COORDENADORES } from "../../shared/coordenadores";
 import { Rodape } from "../../components/Logo";
@@ -48,6 +48,7 @@ export default function Painel() {
   const [aba, setAba] = useState<Aba>(abaInicial);
   const [filtro, setFiltro] = useState<Filtro>({ ...semFiltro });
   const [erro, setErro] = useState<string | null>(null);
+  const padraoAplicado = useRef(false); // ao abrir: ano mais recente e colaboradores ativos
   // os filtros podem ser ocultados em qualquer tela; a escolha fica guardada (no celular começam ocultos)
   const [filtrosAbertos, setFiltrosAbertos] = useState(() => {
     try {
@@ -91,6 +92,10 @@ export default function Painel() {
       }
       const d = await r.json();
       setRegs(d.registros);
+      if (!padraoAplicado.current && d.registros.length) {
+        padraoAplicado.current = true;
+        setFiltro({ ...semFiltro, ano: anosDisponiveis(d.registros)[0]!, situacoes: ["ATIVO"] });
+      }
       setQuestoesLista(d.questoes ?? []);
       setEu(d.eu ?? null);
       setAtualizado(new Date());
@@ -288,9 +293,9 @@ export default function Painel() {
         {aba === "escola" && <PaginaEscola todos={regs} filtro={filtro} onFiltro={setFiltro} />}
         {aba === "avaliacao" && <PaginaAvaliacao todos={regs} filtro={filtro} onFiltro={setFiltro} />}
         {aba === "detalhamento" && <PaginaDetalhamento regs={filtrados} questoesLista={questoesLista} />}
-        {aba === "insights" && <Insights />}
+        {aba === "insights" && <Insights anoPadrao={anos[0]} />}
         {aba === "mapa" && <MapaCalor />}
-        {aba === "respostas" && eu?.admin && <Respostas onAlterou={carregar} />}
+        {aba === "respostas" && eu?.admin && <Respostas anoPadrao={anos[0]} onAlterou={carregar} />}
         {aba === "questoes" && eu?.admin && <Questoes onAlterou={carregar} />}
         {aba === "usuarios" && eu?.admin && <Usuarios eu={eu} />}
         {aba === "configuracao" && eu?.admin && <Configuracao />}

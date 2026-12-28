@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { anosDisponiveis, situacoesDisponiveis } from "./metrics";
 import { BASES, GERENCIAS, type Registro, type Resposta } from "../../shared/constantes";
 import { chaveNome } from "../../shared/texto";
 import { Janela } from "./Configuracao";
@@ -41,7 +42,7 @@ const paraInput = (iso: string) => {
 };
 const pontos = (r: Registro) => r.acertos.filter(Boolean).length;
 
-export default function Respostas({ onAlterou }: { onAlterou: () => void }) {
+export default function Respostas({ onAlterou, anoPadrao }: { onAlterou: () => void; anoPadrao?: number }) {
   const [lista, setLista] = useState<Linha[]>([]);
   const [questoes, setQuestoes] = useState<Questao[]>([]);
   const [carregando, setCarregando] = useState(true);
@@ -53,6 +54,8 @@ export default function Respostas({ onAlterou }: { onAlterou: () => void }) {
   const [fGerencia, setFGerencia] = useState("");
   const [fResultado, setFResultado] = useState("");
   const [fOrigem, setFOrigem] = useState("");
+  const [fAno, setFAno] = useState(anoPadrao ? String(anoPadrao) : "");
+  const [fSituacao, setFSituacao] = useState("ATIVO");
   const [de, setDe] = useState("");
   const [ate, setAte] = useState("");
   const [pagina, setPagina] = useState(0);
@@ -94,17 +97,19 @@ export default function Respostas({ onAlterou }: { onAlterou: () => void }) {
         (!fGerencia || r.gerencia === fGerencia) &&
         (!fResultado || (r.avaliado && (fResultado === "aprovado" ? r.aprovado : !r.aprovado))) &&
         (!fOrigem || r.origem === fOrigem) &&
+        (!fAno || String(new Date(r.data).getFullYear()) === fAno) &&
+        (!fSituacao || r.situacao === fSituacao) &&
         (ini == null || t >= ini) &&
         (fim == null || t <= fim)
       );
     });
     return passou.sort((a, b) => (antigasPrimeiro ? 1 : -1) * (Date.parse(a.data) - Date.parse(b.data)));
-  }, [lista, busca, fBase, fGerencia, fResultado, fOrigem, de, ate, antigasPrimeiro]);
-  useEffect(() => setPagina(0), [busca, fBase, fGerencia, fResultado, fOrigem, de, ate, antigasPrimeiro]);
+  }, [lista, busca, fBase, fGerencia, fResultado, fOrigem, fAno, fSituacao, de, ate, antigasPrimeiro]);
+  useEffect(() => setPagina(0), [busca, fBase, fGerencia, fResultado, fOrigem, fAno, fSituacao, de, ate, antigasPrimeiro]);
 
   const paginas = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA));
   const visiveis = filtrados.slice(pagina * POR_PAGINA, (pagina + 1) * POR_PAGINA);
-  const filtrando = !!(busca || fBase || fGerencia || fResultado || fOrigem || de || ate);
+  const filtrando = !!(busca || fAno || fSituacao || fBase || fGerencia || fResultado || fOrigem || de || ate);
   const comProva = filtrados.filter((r) => r.avaliado);
   const aprovados = comProva.filter((r) => r.aprovado).length;
   const media = comProva.length ? comProva.reduce((a, r) => a + r.nota, 0) / comProva.length : 0;
@@ -183,6 +188,8 @@ export default function Respostas({ onAlterou }: { onAlterou: () => void }) {
     setFGerencia("");
     setFResultado("");
     setFOrigem("");
+    setFAno("");
+    setFSituacao("");
     setDe("");
     setAte("");
   };
@@ -199,6 +206,14 @@ export default function Respostas({ onAlterou }: { onAlterou: () => void }) {
       <section className="card tabela-card">
         <div className="barra-acoes">
           <input className="busca" type="search" placeholder="Buscar por nome, matrícula ou prefixo" value={busca} onChange={(e) => setBusca(e.target.value)} />
+          <select value={fAno} onChange={(e) => setFAno(e.target.value)} aria-label="Ano">
+            <option value="">Todos os anos</option>
+            {anosDisponiveis(lista).map((a) => <option key={a} value={a}>{a}</option>)}
+          </select>
+          <select value={fSituacao} onChange={(e) => setFSituacao(e.target.value)} aria-label="Situação">
+            <option value="">Todas as situações</option>
+            {[...new Set([...situacoesDisponiveis(lista), "ATIVO"])].map((s) => <option key={s}>{s}</option>)}
+          </select>
           <select value={fBase} onChange={(e) => setFBase(e.target.value)} aria-label="Base">
             <option value="">Todas as bases</option>
             {BASES.map((b) => <option key={b}>{b}</option>)}

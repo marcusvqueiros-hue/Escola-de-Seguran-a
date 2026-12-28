@@ -59,6 +59,7 @@ export default function MapaCalor() {
   const [reinc, setReinc] = useState("");
   const [porQtd, setPorQtd] = useState(false); // ordena por número de notificações depois da Escola
   const [busca, setBusca] = useState("");
+  const [situacao, setSituacao] = useState("ATIVO");
 
   useEffect(() => {
     fetch("/api/admin/mapa-calor")
@@ -99,9 +100,10 @@ export default function MapaCalor() {
           l.participacoesAno > 0 &&
           (!base || l.p.base === base) &&
           (!gerencia || l.p.gerencia === gerencia) &&
+          (!situacao || l.p.situacao === situacao) &&
           (!q || chaveNome(l.p.nome).includes(q)),
       );
-  }, [dados, anoAtivo, base, gerencia, busca]);
+  }, [dados, anoAtivo, base, gerencia, situacao, busca]);
 
   const linhas = useMemo(() => {
     const f = todas.filter((l) => !reinc || (reinc === "sim" ? l.reincidencias > 0 : l.reincidencias === 0));
@@ -165,6 +167,10 @@ export default function MapaCalor() {
           <select value={anoAtivo} onChange={(e) => setAno(Number(e.target.value))} aria-label="Ano">
             {(anos.length ? anos : [anoAtivo]).map((a) => <option key={a} value={a}>{a}</option>)}
           </select>
+          <select value={situacao} onChange={(e) => setSituacao(e.target.value)} aria-label="Situação">
+            <option value="">Todas as situações</option>
+            {[...new Set(["ATIVO", ...(dados?.participantes ?? []).map((p) => p.situacao)])].map((s) => <option key={s}>{s}</option>)}
+          </select>
           <select value={base} onChange={(e) => setBase(e.target.value)} aria-label="Base">
             <option value="">Todas as bases</option>
             {BASES.map((b) => <option key={b}>{b}</option>)}
@@ -178,7 +184,7 @@ export default function MapaCalor() {
             <option value="sim">Reincidiram</option>
             <option value="nao">Não reincidiram</option>
           </select>
-          {(base || gerencia || reinc || busca) && <button className="limpar" onClick={() => { setBase(""); setGerencia(""); setReinc(""); setPorQtd(false); setBusca(""); }}>Limpar</button>}
+          {(base || gerencia || situacao || reinc || busca) && <button className="limpar" onClick={() => { setBase(""); setGerencia(""); setSituacao(""); setReinc(""); setPorQtd(false); setBusca(""); }}>Limpar</button>}
         </div>
 
         <div className="mapa-legenda" aria-label="Legenda">

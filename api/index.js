@@ -6911,17 +6911,19 @@ async function rotasInsights(req, rota) {
   const parametros = new URL(req.url).searchParams;
   const fBase = (parametros.get("base") ?? "").trim().toUpperCase();
   const fMes = /^\d{4}-\d{2}$/.test(parametros.get("mes") ?? "") ? parametros.get("mes") : "";
+  const fAno = /^\d{4}$/.test(parametros.get("ano") ?? "") ? parametros.get("ano") : "";
+  const fSituacao = (parametros.get("situacao") ?? "").trim().toUpperCase();
   const primeiroNome = (n) => {
     const k = chaveNome(n).split(" ")[0] ?? "";
     return k === "SEM" ? "" : k;
   };
   const fCoord = primeiroNome(parametros.get("coordenador") ?? "");
   const todasRegs = await registros();
-  const regsEscopo = todasRegs.filter((x) => (!fBase || x.base === fBase) && (!fCoord || primeiroNome(x.coordenador) === fCoord));
+  const regsEscopo = todasRegs.filter((x) => (!fBase || x.base === fBase) && (!fCoord || primeiroNome(x.coordenador) === fCoord) && (!fAno || dia(x.data).startsWith(fAno)) && (!fSituacao || x.situacao === fSituacao));
   const regs = fMes ? regsEscopo.filter((x) => dia(x.data).startsWith(fMes)) : regsEscopo;
   const questoes = (await listarQuestoes()).filter((q) => q.ativa);
   const cadastro = await sql`SELECT nome_norm, base, gerencia, situacao, gerente FROM escola_colaboradores`;
-  const efetivo = cadastro.filter((c) => (c.situacao ?? "ATIVO") !== "DESLIGADO" && (!fBase || c.base === fBase) && (!fCoord || primeiroNome(c.gerente ?? "") === fCoord));
+  const efetivo = cadastro.filter((c) => (fSituacao ? (c.situacao || "ATIVO") === fSituacao : c.situacao !== "DESLIGADO") && (!fBase || c.base === fBase) && (!fCoord || primeiroNome(c.gerente ?? "") === fCoord));
   const cad = new Map(cadastro.map((c) => [c.nome_norm, c]));
   let notifTodas = [];
   let disponivel = true;
@@ -6943,7 +6945,7 @@ async function rotasInsights(req, rota) {
       throw e;
     disponivel = false;
   }
-  const notifEscopo = notifTodas.filter((n) => (!fBase || n.base === fBase) && (!fCoord || primeiroNome(n.coord) === fCoord));
+  const notifEscopo = notifTodas.filter((n) => (!fBase || n.base === fBase) && (!fCoord || primeiroNome(n.coord) === fCoord) && (!fAno || n.data.startsWith(fAno)));
   const notif = fMes ? notifEscopo.filter((n) => n.data.startsWith(fMes)) : notifEscopo;
   const dMin = notifEscopo.reduce((a, n) => n.data < a ? n.data : a, "9999-12-31");
   const dMax = notifEscopo.reduce((a, n) => n.data > a ? n.data : a, "0000-01-01");
@@ -7519,12 +7521,14 @@ async function rotasInsights(req, rota) {
   for (const x of todasRegs)
     marcar(x.coordenador);
   const opcoes = {
+    anos: [...new Set([...todasRegs.map((x) => dia(x.data).slice(0, 4)), ...notifTodas.map((n) => n.data.slice(0, 4))])].sort().reverse(),
+    situacoes: [...new Set(["ATIVO", ...todasRegs.map((x) => x.situacao)])],
     bases: [...new Set([...todasRegs.map((x) => x.base), ...notifTodas.map((n) => n.base)])].filter(Boolean).sort(),
     meses: [...new Set([...todasRegs.map((x) => dia(x.data).slice(0, 7)), ...notifTodas.map((n) => n.data.slice(0, 7))])].sort(),
     coordenadores: [...nomesCoord].map(([chave, m]) => ({ chave, nome: mais(m) ?? chave })).sort((a, b) => a.nome.localeCompare(b.nome))
   };
   return json5({
-    filtros: { base: fBase, mes: fMes, coordenador: fCoord },
+    filtros: { ano: fAno, situacao: fSituacao, base: fBase, mes: fMes, coordenador: fCoord },
     opcoes,
     disponivel,
     periodo: { de: disponivel ? dMin : null, ate: disponivel ? dMax : null },

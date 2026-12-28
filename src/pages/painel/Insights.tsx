@@ -24,7 +24,7 @@ interface Cobertura {
 
 interface Dados {
   filtros: { base: string; mes: string; coordenador: string };
-  opcoes: { bases: string[]; meses: string[]; coordenadores: { chave: string; nome: string }[] };
+  opcoes: { anos: string[]; situacoes: string[]; bases: string[]; meses: string[]; coordenadores: { chave: string; nome: string }[] };
   disponivel: boolean;
   periodo: { de: string | null; ate: string | null };
   programa: { participacoes: number; participantes: number; efetivo: number; cobertura: number; aprovacao: number; mediaNota: number; repetentes: number; reprovadosSemNova: number };
@@ -188,11 +188,13 @@ function Secao({ titulo, texto }: { titulo: string; texto: string }) {
   );
 }
 
-export default function Insights() {
+export default function Insights({ anoPadrao }: { anoPadrao?: number }) {
   const [d, setD] = useState<Dados | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [filtroAcao, setFiltroAcao] = useState<"todas" | Acao["prioridade"]>("todas");
+  const [fAno, setFAno] = useState(anoPadrao ? String(anoPadrao) : "");
+  const [fSituacao, setFSituacao] = useState("ATIVO");
   const [fBase, setFBase] = useState("");
   const [fMes, setFMes] = useState("");
   const [fCoord, setFCoord] = useState("");
@@ -201,6 +203,8 @@ export default function Insights() {
   useEffect(() => {
     const ctl = new AbortController();
     const qs = new URLSearchParams();
+    if (fAno) qs.set("ano", fAno);
+    if (fSituacao) qs.set("situacao", fSituacao);
     if (fBase) qs.set("base", fBase);
     if (fMes) qs.set("mes", fMes);
     if (fCoord) qs.set("coordenador", fCoord);
@@ -219,14 +223,14 @@ export default function Insights() {
         setCarregando(false);
       });
     return () => ctl.abort();
-  }, [fBase, fMes, fCoord]);
+  }, [fAno, fSituacao, fBase, fMes, fCoord]);
 
   if (erro && !d) return <p className="erro-msg">{erro}</p>;
   if (!d) return <p className="vazio">Calculando os insights…</p>;
 
   const rotuloMes = (m: string) => `${MESES_LONGO[Number(m.slice(5)) - 1]}/${m.slice(0, 4)}`;
   const nomeCoord = d.opcoes.coordenadores.find((c) => c.chave === fCoord)?.nome ?? fCoord;
-  const recorte = [fBase && `base ${fBase}`, fMes && rotuloMes(fMes), fCoord && `coordenador ${nomeCoord}`].filter(Boolean).join(" · ");
+  const recorte = [fAno && `ano ${fAno}`, fSituacao && `situação ${fSituacao.toLowerCase()}`, fBase && `base ${fBase}`, fMes && rotuloMes(fMes), fCoord && `coordenador ${nomeCoord}`].filter(Boolean).join(" · ");
 
   const { programa: p, efetividade: ef, notificacoes: nt, funil, concentracao: co, ritmo } = d;
   const mes = d.porMes.map((m) => ({ nome: `${MESES[Number(m.mes.slice(5)) - 1]}/${m.mes.slice(2, 4)}`, notificacoes: m.notificacoes, participacoes: m.participacoes }));
@@ -248,6 +252,18 @@ export default function Insights() {
     <div className={`insights ${carregando ? "carregando-ins" : ""}`}>
       <section className="ins-filtros" aria-label="Filtros do relatório">
         <div className="ins-filtros-campos">
+          <label><span>Ano</span>
+            <select value={fAno} onChange={(e) => { setFAno(e.target.value); setFMes(""); }}>
+              <option value="">Todos os anos</option>
+              {d.opcoes.anos.map((a) => <option key={a} value={a}>{a}</option>)}
+            </select>
+          </label>
+          <label><span>Situação</span>
+            <select value={fSituacao} onChange={(e) => setFSituacao(e.target.value)}>
+              <option value="">Todas as situações</option>
+              {d.opcoes.situacoes.map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </label>
           <label><span>Base</span>
             <select value={fBase} onChange={(e) => setFBase(e.target.value)}>
               <option value="">Todas as bases</option>
@@ -257,7 +273,7 @@ export default function Insights() {
           <label><span>Mês</span>
             <select value={fMes} onChange={(e) => setFMes(e.target.value)}>
               <option value="">Todos os meses</option>
-              {d.opcoes.meses.map((m) => <option key={m} value={m}>{rotuloMes(m)}</option>)}
+              {d.opcoes.meses.filter((m) => !fAno || m.startsWith(fAno)).map((m) => <option key={m} value={m}>{rotuloMes(m)}</option>)}
             </select>
           </label>
           <label><span>Coordenador</span>
@@ -266,7 +282,7 @@ export default function Insights() {
               {d.opcoes.coordenadores.map((c) => <option key={c.chave} value={c.chave}>{c.nome}</option>)}
             </select>
           </label>
-          {(fBase || fMes || fCoord) && <button type="button" className="limpar" onClick={() => { setFBase(""); setFMes(""); setFCoord(""); }}>Limpar filtros</button>}
+          {(fAno || fSituacao || fBase || fMes || fCoord) && <button type="button" className="limpar" onClick={() => { setFAno(""); setFSituacao(""); setFBase(""); setFMes(""); setFCoord(""); }}>Limpar filtros</button>}
         </div>
         <div className="ins-filtros-lado">
           <span className="ins-recorte">{carregando ? "Calculando…" : recorte ? `Recorte: ${recorte}` : "Sem filtro: todos os dados"}</span>
