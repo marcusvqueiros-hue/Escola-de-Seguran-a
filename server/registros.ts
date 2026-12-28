@@ -6,10 +6,12 @@ import { gerenteDe } from "../src/shared/coordenadores";
 
 export async function registros(): Promise<Registro[]> {
   const linhas = (await sql`SELECT * FROM escola_tentativas WHERE finalizada_em IS NOT NULL ORDER BY finalizada_em`) as any[];
-  // coordenador: o do cadastro (pelo nome); sem cadastro, o da regra de gerência e base
-  const cadastro = new Map(
-    ((await sql`SELECT nome_norm, gerente, situacao FROM escola_colaboradores`) as { nome_norm: string; gerente: string | null; situacao: string | null }[]).map((c) => [c.nome_norm, { gerente: c.gerente ?? "", situacao: c.situacao || "ATIVO" }]),
-  );
+  // cadastro: pelo nome; se o nome foi escrito diferente, pela matrícula. Sem cadastro, o coordenador sai da regra de gerência e base
+  const lista = (await sql`SELECT nome_norm, matricula, gerente, situacao FROM escola_colaboradores`) as { nome_norm: string; matricula: string | null; gerente: string | null; situacao: string | null }[];
+  const soNumeros = (m: string | null) => String(m ?? "").replace(/\D/g, "").replace(/^0+/, "");
+  const dados = (c: (typeof lista)[number]) => ({ gerente: c.gerente ?? "", situacao: c.situacao || "ATIVO" });
+  const porNome = new Map(lista.map((c) => [c.nome_norm, dados(c)]));
+  const porMatricula = new Map(lista.filter((c) => soNumeros(c.matricula)).map((c) => [soNumeros(c.matricula), dados(c)]));
   return linhas.map((l) => {
     const respostas = JSON.parse(l.respostas ?? "[]") as (Resposta | null)[];
     const questoes: number[] = l.questoes ? JSON.parse(l.questoes) : QUESTOES_ORIGINAIS;
@@ -18,6 +20,7 @@ export async function registros(): Promise<Registro[]> {
     const total = acertos.length || 1;
     // histórico do BI anterior: há a nota, mas não as respostas questão a questão
     const manual = !acertos.length && l.nota_manual != null ? Number(l.nota_manual) : null;
+    const cadastro = porNome.get(chaveNome(l.nome)) ?? porMatricula.get(soNumeros(l.matricula));
     return {
       id: l.id,
       data: l.finalizada_em,
@@ -35,8 +38,8 @@ export async function registros(): Promise<Registro[]> {
       aprovado: manual != null ? manual >= 7 : acertos.length > 0 && pontos >= notaMinima(total),
       avaliado: acertos.length > 0 || manual != null,
       horas: HORAS_POR_PARTICIPACAO,
-      coordenador: cadastro.get(chaveNome(l.nome))?.gerente || gerenteDe(l.gerencia, l.base),
-      situacao: cadastro.get(chaveNome(l.nome))?.situacao ?? "SEM CADASTRO",
+      coordenador: cadastro?.gerente || gerenteDe(l.gerencia, l.base),
+      situacao: cadastro?.situacao ?? "SEM CADASTRO",
       temFoto: l.tem_foto,
       local: l.local,
     };
