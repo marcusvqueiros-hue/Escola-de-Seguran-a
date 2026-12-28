@@ -80,11 +80,13 @@ export default function Respostas({ onAlterou }: { onAlterou: () => void }) {
     return () => clearTimeout(t);
   }, [aviso]);
 
+  const [antigasPrimeiro, setAntigasPrimeiro] = useState(false);
+
   const filtrados = useMemo(() => {
     const q = chaveNome(busca);
     const ini = de ? new Date(`${de}T00:00:00`).getTime() : null;
     const fim = ate ? new Date(`${ate}T23:59:59`).getTime() : null;
-    return lista.filter((r) => {
+    const passou = lista.filter((r) => {
       const t = Date.parse(r.data);
       return (
         (!q || chaveNome(r.nome).includes(q) || r.matricula.includes(busca.trim()) || chaveNome(r.prefixo).includes(q)) &&
@@ -96,8 +98,9 @@ export default function Respostas({ onAlterou }: { onAlterou: () => void }) {
         (fim == null || t <= fim)
       );
     });
-  }, [lista, busca, fBase, fGerencia, fResultado, fOrigem, de, ate]);
-  useEffect(() => setPagina(0), [busca, fBase, fGerencia, fResultado, fOrigem, de, ate]);
+    return passou.sort((a, b) => (antigasPrimeiro ? 1 : -1) * (Date.parse(a.data) - Date.parse(b.data)));
+  }, [lista, busca, fBase, fGerencia, fResultado, fOrigem, de, ate, antigasPrimeiro]);
+  useEffect(() => setPagina(0), [busca, fBase, fGerencia, fResultado, fOrigem, de, ate, antigasPrimeiro]);
 
   const paginas = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA));
   const visiveis = filtrados.slice(pagina * POR_PAGINA, (pagina + 1) * POR_PAGINA);
@@ -240,7 +243,11 @@ export default function Respostas({ onAlterou }: { onAlterou: () => void }) {
             <thead>
               <tr>
                 <th className="col-marca"><input type="checkbox" checked={todosDaPagina} onChange={alternarPagina} aria-label="Selecionar a página" /></th>
-                <th>Data</th><th>Nome</th><th>Matrícula</th><th>Prefixo</th><th>Base</th><th>Gerência</th><th>Acertos</th><th>Nota</th><th>Resultado</th><th>Origem</th><th aria-label="Ações" />
+                <th aria-sort={antigasPrimeiro ? "ascending" : "descending"}>
+                  <button type="button" className="ordenar" onClick={() => setAntigasPrimeiro((v) => !v)} title={antigasPrimeiro ? "Mais antigas primeiro. Clique para inverter." : "Mais recentes primeiro. Clique para inverter."}>
+                    Data <i aria-hidden="true">{antigasPrimeiro ? "▲" : "▼"}</i>
+                  </button>
+                </th><th>Nome</th><th>Matrícula</th><th>Prefixo</th><th>Base</th><th>Gerência</th><th>Acertos</th><th>Nota</th><th>Resultado</th><th>Origem</th><th aria-label="Ações" />
               </tr>
             </thead>
             <tbody>
@@ -253,7 +260,7 @@ export default function Respostas({ onAlterou }: { onAlterou: () => void }) {
                   <td data-rotulo="Prefixo">{r.prefixo}</td>
                   <td data-rotulo="Base">{r.base}</td>
                   <td data-rotulo="Gerência">{r.gerencia}</td>
-                  <td data-rotulo="Acertos">{r.avaliado ? `${pontos(r)}/${r.acertos.length}` : "—"}</td>
+                  <td data-rotulo="Acertos">{r.acertos.length ? `${pontos(r)}/${r.acertos.length}` : "—"}</td>
                   <td data-rotulo="Nota">{r.avaliado ? r.nota.toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 2 }) : "—"}</td>
                   <td data-rotulo="Resultado"><span className={`selo-sit ${!r.avaliado ? "" : r.aprovado ? "ok" : "no"}`}>{!r.avaliado ? "Sem prova" : r.aprovado ? "Aprovado" : "Reprovado"}</span></td>
                   <td data-rotulo="Origem">{r.origem === "app" ? "App" : r.origem === "bi" ? "BI anterior" : "Forms"}</td>

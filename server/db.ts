@@ -116,6 +116,7 @@ export function iniciarBanco() {
     await sql`ALTER TABLE escola_questoes ADD COLUMN IF NOT EXISTS imagem TEXT`; // figura da questão, como data URL
     await sql`ALTER TABLE escola_tentativas ADD COLUMN IF NOT EXISTS questoes TEXT`;
     await sql`ALTER TABLE escola_tentativas ADD COLUMN IF NOT EXISTS acertos TEXT`;
+    await sql`ALTER TABLE escola_tentativas ADD COLUMN IF NOT EXISTS nota_manual REAL`; // nota lançada sem as respostas (BI anterior)
 
     const [{ nq }] = (await sql`SELECT COUNT(*)::int AS nq FROM escola_questoes`) as { nq: number }[];
     if (nq === 0) {

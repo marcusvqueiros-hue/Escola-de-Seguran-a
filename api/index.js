@@ -6254,6 +6254,7 @@ function iniciarBanco() {
     await sql`ALTER TABLE escola_questoes ADD COLUMN IF NOT EXISTS imagem TEXT`;
     await sql`ALTER TABLE escola_tentativas ADD COLUMN IF NOT EXISTS questoes TEXT`;
     await sql`ALTER TABLE escola_tentativas ADD COLUMN IF NOT EXISTS acertos TEXT`;
+    await sql`ALTER TABLE escola_tentativas ADD COLUMN IF NOT EXISTS nota_manual REAL`;
     const [{ nq }] = await sql`SELECT COUNT(*)::int AS nq FROM escola_questoes`;
     if (nq === 0) {
       await sql.transaction([
@@ -6724,6 +6725,7 @@ async function registros() {
     const acertos = l.acertos ? JSON.parse(l.acertos) : GABARITO.map((g, i) => respostas[i] === g);
     const pontos = acertos.filter(Boolean).length;
     const total = acertos.length || 1;
+    const manual = !acertos.length && l.nota_manual != null ? Number(l.nota_manual) : null;
     return {
       id: l.id,
       data: l.finalizada_em,
@@ -6736,9 +6738,9 @@ async function registros() {
       questoes,
       respostas,
       acertos,
-      nota: total === 10 ? pontos : Math.round(pontos / total * 1000) / 100,
-      aprovado: acertos.length > 0 && pontos >= notaMinima(total),
-      avaliado: acertos.length > 0,
+      nota: manual ?? (total === 10 ? pontos : Math.round(pontos / total * 1000) / 100),
+      aprovado: manual != null ? manual >= 7 : acertos.length > 0 && pontos >= notaMinima(total),
+      avaliado: acertos.length > 0 || manual != null,
       horas: HORAS_POR_PARTICIPACAO,
       coordenador: cadastro.get(chaveNome(l.nome))?.gerente || gerenteDe(l.gerencia, l.base),
       situacao: cadastro.get(chaveNome(l.nome))?.situacao ?? "SEM CADASTRO",

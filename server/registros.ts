@@ -16,6 +16,8 @@ export async function registros(): Promise<Registro[]> {
     const acertos: boolean[] = l.acertos ? JSON.parse(l.acertos) : GABARITO.map((g, i) => respostas[i] === g);
     const pontos = acertos.filter(Boolean).length;
     const total = acertos.length || 1;
+    // histórico do BI anterior: há a nota, mas não as respostas questão a questão
+    const manual = !acertos.length && l.nota_manual != null ? Number(l.nota_manual) : null;
     return {
       id: l.id,
       data: l.finalizada_em,
@@ -29,9 +31,9 @@ export async function registros(): Promise<Registro[]> {
       respostas,
       acertos,
       // nota de 0 a 10, qualquer que seja o número de questões da época
-      nota: total === 10 ? pontos : Math.round((pontos / total) * 1000) / 100,
-      aprovado: acertos.length > 0 && pontos >= notaMinima(total),
-      avaliado: acertos.length > 0,
+      nota: manual ?? (total === 10 ? pontos : Math.round((pontos / total) * 1000) / 100),
+      aprovado: manual != null ? manual >= 7 : acertos.length > 0 && pontos >= notaMinima(total),
+      avaliado: acertos.length > 0 || manual != null,
       horas: HORAS_POR_PARTICIPACAO,
       coordenador: cadastro.get(chaveNome(l.nome))?.gerente || gerenteDe(l.gerencia, l.base),
       situacao: cadastro.get(chaveNome(l.nome))?.situacao ?? "SEM CADASTRO",
