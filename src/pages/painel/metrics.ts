@@ -61,8 +61,12 @@ const chaveMes = (r: Registro) => {
 };
 const rotuloMes = (k: string) => `${MESES[Number(k.slice(5)) - 1]}/${k.slice(2, 4)}`;
 
-export const porMes = <T>(regs: Registro[], resumo: (rs: Registro[]) => T) =>
-  agrupar(regs, chaveMes, (rs, k) => ({ k, nome: rotuloMes(k), ...resumo(rs) })).sort((a, b) => a.k.localeCompare(b.k));
+export const porMes = <T>(regs: Registro[], resumo: (rs: Registro[]) => T) => {
+  const linhas = agrupar(regs, chaveMes, (rs, k) => ({ k, nome: rotuloMes(k), ...resumo(rs) })).sort((a, b) => a.k.localeCompare(b.k));
+  // um ano só: basta o nome do mês; com vários anos, o ano continua para não confundir
+  const umAno = new Set(linhas.map((l) => l.k.slice(0, 4))).size === 1;
+  return umAno ? linhas.map((l) => ({ ...l, nome: MESES[Number(l.k.slice(5)) - 1]! })) : linhas;
+};
 
 export const porCampo = <T>(regs: Registro[], campo: "base" | "gerencia" | "coordenador", resumo: (rs: Registro[]) => T) =>
   agrupar(regs, (r) => r[campo] || "SEM COORD.", (rs, k) => ({ nome: k, ...resumo(rs) }));
