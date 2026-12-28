@@ -22,7 +22,7 @@ const valorCoord = (nome: string) => (nome === SEM_COORD ? "" : nome);
 export function semDim(f: Filtro, d: Dim): Filtro {
   switch (d) {
     case "mes":
-      return { ...f, ano: null, mes: null };
+      return { ...f, mes: null }; // o ano vale também para o gráfico mensal: só o mês fica em destaque
     case "base":
       return { ...f, bases: [] };
     case "gerencia":
@@ -41,7 +41,7 @@ export function interacao(f: Filtro, setFiltro: (f: Filtro) => void, d: Dim): In
   switch (d) {
     case "mes":
       return {
-        ha: f.ano != null || f.mes != null,
+        ha: f.mes != null,
         ativo: (l) => {
           const m = anoMes(l.k);
           return !!m && (f.ano == null || m.ano === f.ano) && (f.mes == null || m.mes === f.mes);

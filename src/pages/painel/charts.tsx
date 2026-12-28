@@ -142,6 +142,9 @@ export function Cartao({ titulo, subtitulo, children, className = "", alto = 260
 
 export const Vazio = () => <div className="vazio">Sem dados para os filtros selecionados</div>;
 
+/** Eixo de meses cheio pula rótulos para não sobrepor; bases, gerências e nomes aparecem sempre. */
+const saltar = (dados: readonly { nome?: unknown }[]) => (dados.length > 7 && /\/\d\d$/.test(String(dados[0]?.nome)) ? ("preserveStartEnd" as const) : 0);
+
 export function Colunas({ dados, chave = "valor", formato, max, inter }: { dados: Linha[]; chave?: string; formato?: (n: number) => string; cor?: string; max?: number; inter?: Interacao }) {
   const p = usePaleta();
   if (!dados.length) return <Vazio />;
@@ -149,7 +152,7 @@ export function Colunas({ dados, chave = "valor", formato, max, inter }: { dados
   return (
     <ResponsiveContainer width="100%" height="100%">
       <BarChart data={dados} margin={{ top: 22, right: 8, left: 8, bottom: 0 }} barCategoryGap="28%" onClick={porClique(dados, inter)} style={inter ? { cursor: "pointer" } : undefined}>
-        <XAxis dataKey="nome" {...p.eixoX} interval={0} />
+        <XAxis dataKey="nome" {...p.eixoX} interval={saltar(dados)} />
         <YAxis hide domain={[0, max ?? "auto"]} />
         <Tooltip {...p.tooltip} formatter={(v: any) => fmtv(v)} />
         <Bar dataKey={chave} fill={p.serie} radius={[4, 4, 0, 0]} maxBarSize={24} animationDuration={700} activeBar={{ fillOpacity: 0.8 }}>
@@ -168,7 +171,7 @@ export function ColunasDuplas({ dados, inter }: { dados: Linha[]; inter?: Intera
   return (
     <ResponsiveContainer width="100%" height="100%">
       <BarChart data={dados} margin={{ top: 22, right: 8, left: 8, bottom: 0 }} barGap={2} barCategoryGap="26%" onClick={porClique(dados, inter)} style={inter ? { cursor: "pointer" } : undefined}>
-        <XAxis dataKey="nome" {...p.eixoX} interval={0} />
+        <XAxis dataKey="nome" {...p.eixoX} interval={saltar(dados)} />
         <YAxis hide />
         <Tooltip {...p.tooltip} />
         <Legend iconType="circle" iconSize={7} wrapperStyle={{ fontSize: 11, color: p.rotulo }} formatter={(v: string) => <span style={{ color: p.rotulo }}>{v}</span>} />
@@ -193,7 +196,7 @@ export function ColunasPares({ dados, series }: { dados: Linha[]; series: { chav
   return (
     <ResponsiveContainer width="100%" height="100%">
       <BarChart data={dados} margin={{ top: 22, right: 8, left: 8, bottom: 0 }} barGap={2} barCategoryGap="22%">
-        <XAxis dataKey="nome" {...p.eixoX} interval={0} />
+        <XAxis dataKey="nome" {...p.eixoX} interval={saltar(dados)} />
         <YAxis hide />
         <Tooltip {...p.tooltip} />
         <Legend iconType="circle" iconSize={7} wrapperStyle={{ fontSize: 11, color: p.rotulo }} formatter={(v: string) => <span style={{ color: p.rotulo }}>{v}</span>} />
@@ -217,7 +220,7 @@ export function Linhas({ dados, chave = "valor", inter }: { dados: Linha[]; chav
   return (
     <ResponsiveContainer width="100%" height="100%">
       <AreaChart data={dados} margin={{ top: 26, right: 28, left: 28, bottom: 4 }} onClick={porClique(dados, inter, { esq: 28, dir: 28 }, true)} style={inter ? { cursor: "pointer" } : undefined}>
-        <XAxis dataKey="nome" {...p.eixoX} interval={0} />
+        <XAxis dataKey="nome" {...p.eixoX} interval={saltar(dados)} />
         <YAxis hide domain={[0, "auto"]} />
         <Tooltip {...p.tooltip} cursor={{ stroke: p.eixo, strokeWidth: 1 }} />
         <Area

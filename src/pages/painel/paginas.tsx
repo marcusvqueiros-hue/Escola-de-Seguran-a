@@ -7,6 +7,11 @@ import { interacao, semDim, type Dim } from "./cruzar";
 
 const ordemBase = (a: { nome: string; valor: number }, b: { nome: string; valor: number }) => b.valor - a.valor || a.nome.localeCompare(b.nome);
 
+/** Com histórico longo o eixo fica ilegível: o gráfico mostra os 12 meses mais recentes (a tabela e o filtro de ano mostram todos). */
+function ultimosMeses<T>(todos: T[]) {
+  return todos.length > 13 ? { meses: todos.slice(-12), sufixo: " · últimos 12" } : { meses: todos, sufixo: "" };
+}
+
 function Kpi({ rotulo, valor, cor }: { rotulo: string; valor: string | number; cor: string }) {
   return (
     <div className="kpi" style={{ ["--cor" as string]: cor }}>
@@ -55,7 +60,8 @@ function useCruzado({ todos, filtro, onFiltro }: PropsCruzadas) {
 
 export function PaginaEscola(props: PropsCruzadas) {
   const { dados, inter } = useCruzado(props);
-  const meses = porMes(dados("mes"), (rs) => ({ valor: rs.length, horas: rs.reduce((a, r) => a + r.horas, 0) }));
+  const todosMeses = porMes(dados("mes"), (rs) => ({ valor: rs.length, horas: rs.reduce((a, r) => a + r.horas, 0) }));
+  const { meses, sufixo } = ultimosMeses(todosMeses);
   const bases = porCampo(dados("base"), "base", (rs) => ({ valor: rs.length })).sort(ordemBase);
   const gerencias = porCampo(dados("gerencia"), "gerencia", (rs) => ({ valor: rs.length })).sort(ordemBase);
   const pessoas = participacoes(dados("pessoa"));
@@ -74,13 +80,13 @@ export function PaginaEscola(props: PropsCruzadas) {
 
   return (
     <div className="grade-painel">
-      <Cartao titulo="Participações por Mês" tabela={meses}><Colunas dados={meses} inter={inter("mes")} /></Cartao>
+      <Cartao titulo={`Participações por Mês${sufixo}`} tabela={todosMeses}><Colunas dados={meses} inter={inter("mes")} /></Cartao>
       <Cartao titulo="Participações por Base" tabela={bases}><Colunas dados={bases} inter={inter("base")} /></Cartao>
       <Cartao titulo="Participações por Gerência" tabela={gerencias}><Colunas dados={gerencias} inter={inter("gerencia")} /></Cartao>
       <Cartao titulo="Participação na Escola de Segurança" tabela={pessoas.map((x) => ({ nome: x.nome, valor: x.qtd }))} className="alta">
         <ListaBarras itens={pessoas.map((p) => ({ nome: p.nome, valor: p.qtd }))} max={Math.max(...pessoas.map((p) => p.qtd), 1)} destaque={(v) => (v > 1 ? COR.serie : COR.neutro)} inter={inter("pessoa")} />
       </Cartao>
-      <Cartao titulo="Horas por Mês" tabela={meses}><Linhas dados={meses} chave="horas" inter={inter("mes")} /></Cartao>
+      <Cartao titulo={`Horas por Mês${sufixo}`} tabela={todosMeses}><Linhas dados={meses} chave="horas" inter={inter("mes")} /></Cartao>
       <Cartao titulo="Reincidência por Base" tabela={rBase}><Rosca dados={rBase} inter={inter("base")} /></Cartao>
       <Cartao titulo="Reincidência por Gerência" tabela={rGer}><Rosca dados={rGer} inter={inter("gerencia")} /></Cartao>
       <Cartao titulo="Participações por Coordenador" tabela={coordenadores} className="larga"><Colunas dados={coordenadores} inter={inter("coordenador")} /></Cartao>
@@ -95,7 +101,8 @@ export function PaginaAvaliacao(props: PropsCruzadas) {
   const { dados, inter } = useCruzado({ ...props, todos: avaliados });
   const split = (rs: Registro[]) => ({ aprovados: rs.filter((x) => x.aprovado).length, reprovados: rs.filter((x) => !x.aprovado).length });
   const total = (x: { aprovados: number; reprovados: number }) => x.aprovados + x.reprovados;
-  const meses = porMes(dados("mes"), split);
+  const todosMeses = porMes(dados("mes"), split);
+  const { meses, sufixo } = ultimosMeses(todosMeses);
   const bases = porCampo(dados("base"), "base", split).sort((a, b) => total(b) - total(a));
   const gerencias = porCampo(dados("gerencia"), "gerencia", split).sort((a, b) => total(b) - total(a));
   const mediaBase = porCampo(dados("base"), "base", (rs) => ({ valor: media(rs.map((x) => x.nota)) })).sort(ordemBase);
@@ -107,7 +114,7 @@ export function PaginaAvaliacao(props: PropsCruzadas) {
 
   return (
     <div className="grade-painel">
-      <Cartao titulo="Avaliação por Mês" tabela={meses}><ColunasDuplas dados={meses} inter={inter("mes")} /></Cartao>
+      <Cartao titulo={`Avaliação por Mês${sufixo}`} tabela={todosMeses}><ColunasDuplas dados={meses} inter={inter("mes")} /></Cartao>
       <Cartao titulo="Aprovados vs Reprovados por Base" tabela={bases}><ColunasDuplas dados={bases} inter={inter("base")} /></Cartao>
       <Cartao titulo="Aprovados vs Reprovados por Gerência" tabela={gerencias}><ColunasDuplas dados={gerencias} inter={inter("gerencia")} /></Cartao>
       <Cartao titulo="Média de Avaliação" tabela={pessoas.map((x) => ({ nome: x.nome, valor: x.media }))} className="alta">
