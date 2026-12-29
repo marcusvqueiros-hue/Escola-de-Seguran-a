@@ -1207,3 +1207,6 @@ button.kpi.clicavel.on { box-shadow: inset 0 0 0 1.5px var(--cor, var(--serie));
 .evo-cinco button.kpi.on { outline: 2px solid var(--cor); }
 @media (max-width: 700px) { .insights .evo-cinco { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .evo-grade > :first-child { grid-column: 1 / -1; }
+.evo-quadro { display: grid; }
+.evo-quadro > button.kpi { width: 100%; }
+.kpi .kpi-i::before, .kpi .kpi-i span::before { content: none; }

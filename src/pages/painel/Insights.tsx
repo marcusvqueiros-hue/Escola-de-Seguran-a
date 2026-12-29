@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { calcular, Status } from "../../../server/evolucao";
 import { Cartao, Colunas, ColunasPares } from "./charts";
+import { Info, type InfoTexto } from "./Info";
 import { chaveNome, MESES } from "./metrics";
 
 type Dados = ReturnType<typeof calcular> & {
@@ -16,6 +17,73 @@ const COR: Record<Status, string> = { evoluiu: "var(--good)", igual: "var(--neut
 const num = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
 const br = (dia: string) => (dia ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}` : "—");
 const sinal = (v: number | null) => (v == null ? "—" : `${v > 0 ? "+" : ""}${v}%`);
+
+const INFO = {
+  antes: {
+    oque: "Quantos itens não conformes o POC apontou a cada 100 inspeções das equipes dos participantes, nos 180 dias antes da Escola. O número pequeno é a quantidade de inspeções consideradas.",
+    importa: "É o ponto de partida: mostra como o grupo estava antes do treinamento.",
+    leitura: "Quanto menor, melhor. Exemplo: 15,2 significa cerca de 15 desvios a cada 100 inspeções. Uma inspeção pode ter mais de um desvio.",
+  },
+  depois: {
+    oque: "A mesma medida nos 180 dias depois da Escola, para as mesmas pessoas.",
+    importa: "Comparado com o “antes”, mostra se o comportamento em campo mudou.",
+    leitura: "Verde quando caiu ou ficou igual, vermelho quando subiu. Para quem fez a Escola há pouco tempo, o período depois ainda é curto.",
+  },
+  variacao: {
+    oque: "Quanto a taxa de desvios mudou do antes para o depois. Embaixo, a mesma conta para quem nunca fez a Escola, nos mesmos períodos.",
+    importa: "É o principal indicador de eficácia: separa o efeito da Escola de uma melhora que já vinha acontecendo para todos.",
+    leitura: "Negativo é bom (menos desvios). A Escola ajuda quando a queda de quem participou é maior que a de quem não participou.",
+  },
+  comDesvio: {
+    oque: "Percentual das inspeções que tiveram pelo menos um item não conforme, depois da Escola. Embaixo, o percentual de antes.",
+    importa: "Mostra com que frequência a equipe é encontrada fora do padrão, sem que uma única inspeção com muitos itens distorça o resultado.",
+    leitura: "Quanto menor, melhor.",
+  },
+  status: {
+    evoluiu: { oque: "Pessoas cuja taxa de desvios caiu mais de 25% depois da Escola.", importa: "Mostra quantos responderam bem ao treinamento.", leitura: "Clique no quadro para ver os nomes na lista de colaboradores." },
+    "sem-desvio": { oque: "Pessoas sem nenhum desvio antes nem depois da Escola.", importa: "Já estavam no padrão e continuaram: não há o que melhorar no POC, mas também não contam como evolução.", leitura: "Clique no quadro para ver os nomes." },
+    igual: { oque: "Pessoas com desvios cuja taxa variou no máximo 25%, para mais ou para menos.", importa: "O treinamento não mudou o resultado delas; vale um acompanhamento em campo.", leitura: "Clique no quadro para ver os nomes." },
+    piorou: { oque: "Pessoas cuja taxa de desvios subiu mais de 25%, ou que não tinham desvio e passaram a ter.", importa: "São a prioridade: conversar, acompanhar em campo e avaliar reciclagem.", leitura: "Clique no quadro para ver os nomes e os itens apontados." },
+    "sem-dados": { oque: "Pessoas com menos de 3 inspeções antes ou menos de 3 depois da Escola.", importa: "Não dá para julgar a evolução delas; não contam como melhora nem como falha.", leitura: "Comum em quem fez a Escola há pouco tempo ou quase não aparece no POC." },
+  } satisfies Record<Status, InfoTexto>,
+  eficacia: {
+    oque: "Resumo em frases dos principais resultados do recorte escolhido nos filtros.",
+    importa: "Serve para apresentar o resultado do programa sem precisar ler todos os gráficos.",
+    leitura: "Verde é ponto favorável, vermelho pede ação e amarelo indica o que reforçar. Os percentuais de evolução são sobre quem tem dados para comparar.",
+  },
+  meses: {
+    oque: "Desvios a cada 100 inspeções em cada um dos últimos 12 meses: quem fez a Escola no recorte e quem nunca fez.",
+    importa: "Mostra a tendência ao longo do tempo e se o grupo treinado está melhor ou pior que os demais.",
+    leitura: "Barra menor é melhor. Aqui cada mês inclui todas as inspeções, antes ou depois da data da Escola de cada um.",
+  },
+  temas: {
+    oque: "Desvios a cada 100 inspeções por categoria do POC, antes e depois da Escola (as 6 categorias mais apontadas).",
+    importa: "Indica em quais assuntos houve avanço e quais ainda precisam de reforço no conteúdo.",
+    leitura: "Barra “Depois” menor que “Antes” significa melhora naquele tema.",
+  },
+  resultado: {
+    oque: "Quantidade de pessoas em cada resultado.",
+    importa: "Mostra de relance se a maioria evoluiu.",
+    leitura: "Quem está “Sem dados” não aparece neste gráfico.",
+  },
+  melhorou: {
+    oque: "Itens do POC que mais reduziram depois da Escola.",
+    importa: "Mostra o que o treinamento está conseguindo corrigir.",
+    leitura: "Os valores são desvios a cada 100 inspeções; entre parênteses, a quantidade de apontamentos. Só entram itens com 3 apontamentos ou mais.",
+  },
+  reforcar: {
+    oque: "Itens do POC que mais continuam sendo apontados depois da Escola.",
+    importa: "É a pauta sugerida para as próximas turmas e para as conversas de segurança.",
+    leitura: "Ordenados pela taxa de depois. Itens com poucos apontamentos pedem cautela.",
+  },
+  colaboradores: {
+    oque: "Cada participante com desvios e inspeções antes e depois, o resultado e os itens mais apontados depois.",
+    importa: "Permite agir por pessoa: reconhecer quem evoluiu e acompanhar quem piorou.",
+    leitura: "4/20 significa 4 desvios em 20 inspeções. O desvio é apontado para a equipe, então não prova que o erro foi daquela pessoa.",
+  },
+} satisfies Record<string, InfoTexto | Record<string, InfoTexto>>;
+
+const Ajuda = ({ titulo, texto }: { titulo: string; texto: InfoTexto }) => <span className="kpi-i"><Info titulo={titulo} texto={texto} /></span>;
 
 export default function Insights({ anoPadrao }: { anoPadrao?: number }) {
   const [d, setD] = useState<Dados | null>(null);
@@ -140,52 +208,55 @@ export default function Insights({ anoPadrao }: { anoPadrao?: number }) {
       {erro && <p className="erro-msg">{erro}</p>}
 
       <div className="kpis">
-        <div className="kpi" style={{ ["--cor" as string]: "var(--neutro)" }}><span>Desvios por 100 inspeções antes</span><strong>{num(g.taxaAntes)}</strong><small>{g.inspecoesAntes.toLocaleString("pt-BR")} inspeções</small></div>
-        <div className="kpi" style={{ ["--cor" as string]: g.taxaDepois <= g.taxaAntes ? "var(--good)" : "var(--crit)" }}><span>Depois da Escola</span><strong>{num(g.taxaDepois)}</strong><small>{g.inspecoesDepois.toLocaleString("pt-BR")} inspeções</small></div>
-        <div className="kpi" style={{ ["--cor" as string]: (g.variacao ?? 0) <= 0 ? "var(--good)" : "var(--crit)" }}><span>Variação de quem fez a Escola</span><strong>{sinal(g.variacao)}</strong><small>sem a Escola: {sinal(ref.variacao)}</small></div>
-        <div className="kpi" style={{ ["--cor" as string]: "var(--serie)" }}><span>Inspeções com algum desvio</span><strong>{num(g.comDesvioDepois)}%</strong><small>antes: {num(g.comDesvioAntes)}%</small></div>
+        <div className="kpi kpi-info" style={{ ["--cor" as string]: "var(--neutro)" }}><span>Desvios por 100 inspeções antes</span><strong>{num(g.taxaAntes)}</strong><small>{g.inspecoesAntes.toLocaleString("pt-BR")} inspeções</small><Ajuda titulo="Desvios por 100 inspeções antes" texto={INFO.antes} /></div>
+        <div className="kpi kpi-info" style={{ ["--cor" as string]: g.taxaDepois <= g.taxaAntes ? "var(--good)" : "var(--crit)" }}><span>Depois da Escola</span><strong>{num(g.taxaDepois)}</strong><small>{g.inspecoesDepois.toLocaleString("pt-BR")} inspeções</small><Ajuda titulo="Depois da Escola" texto={INFO.depois} /></div>
+        <div className="kpi kpi-info" style={{ ["--cor" as string]: (g.variacao ?? 0) <= 0 ? "var(--good)" : "var(--crit)" }}><span>Variação de quem fez a Escola</span><strong>{sinal(g.variacao)}</strong><small>sem a Escola: {sinal(ref.variacao)}</small><Ajuda titulo="Variação de quem fez a Escola" texto={INFO.variacao} /></div>
+        <div className="kpi kpi-info" style={{ ["--cor" as string]: "var(--serie)" }}><span>Inspeções com algum desvio</span><strong>{num(g.comDesvioDepois)}%</strong><small>antes: {num(g.comDesvioAntes)}%</small><Ajuda titulo="Inspeções com algum desvio" texto={INFO.comDesvio} /></div>
       </div>
 
       <div className="kpis evo-cinco">
         {(["evoluiu", "sem-desvio", "igual", "piorou", "sem-dados"] as Status[]).map((s) => (
-          <button key={s} type="button" className={`kpi clicavel ${status === s ? "on" : ""}`} style={{ ["--cor" as string]: COR[s] }} aria-pressed={status === s} title="Filtrar a lista de colaboradores" onClick={() => setStatus(status === s ? "" : s)}>
+          <div key={s} className="kpi-info evo-quadro">
+          <button type="button" className={`kpi clicavel ${status === s ? "on" : ""}`} style={{ ["--cor" as string]: COR[s] }} aria-pressed={status === s} title="Filtrar a lista de colaboradores" onClick={() => setStatus(status === s ? "" : s)}>
             <span>{ROTULO[s]}</span><strong>{c[s]}</strong>
           </button>
+          <Ajuda titulo={ROTULO[s]} texto={INFO.status[s]} />
+          </div>
         ))}
       </div>
 
       <section className="card ins-secao">
-        <header className="card-topo"><div><h3>Eficácia do programa</h3><small>Comparação de {d.janelaDias} dias antes e depois da primeira participação no recorte · POC até {br(d.pocAte)}</small></div></header>
+        <header className="card-topo"><div><h3>Eficácia do programa</h3><small>Comparação de {d.janelaDias} dias antes e depois da primeira participação no recorte · POC até {br(d.pocAte)}</small></div><div className="card-icones"><Info titulo="Eficácia do programa" texto={INFO.eficacia} /></div></header>
         <ul className="evo-resumo">
           {frases.map((x) => <li key={x.texto} style={{ ["--cor" as string]: x.cor }}>{x.texto}</li>)}
         </ul>
       </section>
 
       <div className="evo-grade">
-        <Cartao titulo="Desvios por 100 inspeções, mês a mês" subtitulo="Quem fez a Escola no recorte × quem nunca fez" alto={260} tabela={d.meses.map((m) => ({ Mês: m.mes, "Fizeram": m.fizeram, "Não fizeram": m.naoFizeram }))}>
+        <Cartao info={INFO.meses} titulo="Desvios por 100 inspeções, mês a mês" subtitulo="Quem fez a Escola no recorte × quem nunca fez" alto={260} tabela={d.meses.map((m) => ({ Mês: m.mes, "Fizeram": m.fizeram, "Não fizeram": m.naoFizeram }))}>
           <ColunasPares dados={d.meses.slice(-12).map((m) => ({ nome: `${MESES[Number(m.mes.slice(5)) - 1]}/${m.mes.slice(2, 4)}`, fizeram: m.fizeram, nao: m.naoFizeram }))} series={[{ chave: "fizeram", nome: "Fizeram a Escola", cor: "serie" }, { chave: "nao", nome: "Não fizeram", cor: "alerta" }]} />
         </Cartao>
-        <Cartao titulo="Evolução por tema" subtitulo="Desvios por 100 inspeções" alto={260}>
+        <Cartao info={INFO.temas} titulo="Evolução por tema" subtitulo="Desvios por 100 inspeções" alto={260}>
           <ColunasPares dados={d.temas.slice(0, 6).map((t) => ({ nome: t.nome.split(/[ ,]/)[0]!, antes: t.antes, depois: t.depois }))} series={[{ chave: "antes", nome: "Antes", cor: "alerta" }, { chave: "depois", nome: "Depois", cor: "serie" }]} />
         </Cartao>
-        <Cartao titulo="Resultado dos colaboradores" subtitulo="Quantidade de pessoas" alto={260}>
+        <Cartao info={INFO.resultado} titulo="Resultado dos colaboradores" subtitulo="Quantidade de pessoas" alto={260}>
           <Colunas dados={(["evoluiu", "sem-desvio", "igual", "piorou"] as Status[]).map((s) => ({ nome: ROTULO[s], valor: c[s] }))} />
         </Cartao>
       </div>
 
       <div className="evo-duas">
         <section className="card ins-secao">
-          <header className="card-topo"><div><h3>O que melhorou</h3><small>Por 100 inspeções (quantidade entre parênteses)</small></div></header>
+          <header className="card-topo"><div><h3>O que melhorou</h3><small>Por 100 inspeções (quantidade entre parênteses)</small></div><div className="card-icones"><Info titulo="O que melhorou" texto={INFO.melhorou} /></div></header>
           {tabelaItens(melhorou, "Nenhum item com redução no recorte.")}
         </section>
         <section className="card ins-secao">
-          <header className="card-topo"><div><h3>O que precisa melhorar</h3><small>Itens ainda apontados depois da Escola</small></div></header>
+          <header className="card-topo"><div><h3>O que precisa melhorar</h3><small>Itens ainda apontados depois da Escola</small></div><div className="card-icones"><Info titulo="O que precisa melhorar" texto={INFO.reforcar} /></div></header>
           {tabelaItens(reforcar, "Nenhum desvio depois da Escola no recorte.")}
         </section>
       </div>
 
       <section className="card tabela-card">
-        <header className="card-topo"><div><h3>Colaboradores</h3><small>{pessoas.length} no recorte · ordenados pela taxa de desvio depois da Escola</small></div></header>
+        <header className="card-topo"><div><h3>Colaboradores</h3><small>{pessoas.length} no recorte · ordenados pela taxa de desvio depois da Escola</small></div><div className="card-icones"><Info titulo="Colaboradores" texto={INFO.colaboradores} /></div></header>
         <div className="barra-acoes">
           <input className="busca" type="search" placeholder="Buscar por nome ou matrícula" value={busca} onChange={(e) => setBusca(e.target.value)} />
           <select value={status} onChange={(e) => setStatus(e.target.value as Status | "")} aria-label="Resultado">
