@@ -3,11 +3,9 @@ import { BASES, GERENCIAS } from "../../shared/constantes";
 import { chaveNome } from "../../shared/texto";
 import { MESES, MESES_LONGO } from "./metrics";
 
-interface Notif {
+interface Desvio {
   data: string; // AAAA-MM-DD
-  base: string;
-  gerencia: string;
-  status: string;
+  item: string; // item não conforme no POC
 }
 
 interface Participante {
@@ -17,11 +15,12 @@ interface Participante {
   coordenador: string;
   situacao: string;
   participacoes: string[]; // ISO
-  notificacoes: Notif[];
+  inspecoes: string[]; // dias com inspeção no POC
+  desvios: Desvio[];
 }
 
 interface Fonte {
-  notificacoes: number;
+  inspecoes: number;
   de: string | null;
   ate: string | null;
   disponivel: boolean;
@@ -39,8 +38,8 @@ const anoDe = (dia: string) => Number(dia.slice(0, 4));
 
 interface Celula {
   participou: string[]; // dias
-  antes: string[]; // notificações até o dia da participação
-  depois: string[]; // notificações depois da participação: reincidência
+  antes: Desvio[]; // desvios até o dia da participação
+  depois: Desvio[]; // desvios depois da participação: reincidência
 }
 
 interface Linha {
@@ -48,6 +47,7 @@ interface Linha {
   meses: Celula[];
   reincidencias: number;
   participacoesAno: number;
+  inspecionado: boolean; // houve inspeção no ano, depois da primeira participação
 }
 
 export default function MapaCalor() {
@@ -57,7 +57,7 @@ export default function MapaCalor() {
   const [base, setBase] = useState("");
   const [gerencia, setGerencia] = useState("");
   const [reinc, setReinc] = useState("");
-  const [porQtd, setPorQtd] = useState(false); // ordena por número de notificações depois da Escola
+  const [porQtd, setPorQtd] = useState(false); // ordena por número de desvios depois da Escola
   const [busca, setBusca] = useState("");
   const [situacao, setSituacao] = useState("ATIVO");
 
@@ -75,7 +75,7 @@ export default function MapaCalor() {
     const s = new Set<number>();
     for (const p of dados?.participantes ?? []) {
       for (const d of p.participacoes) s.add(anoDe(diaLocal(d)));
-      for (const n of p.notificacoes) s.add(anoDe(n.data));
+      for (const n of p.desvios) s.add(anoDe(n.data));
     }
     return [...s].sort((a, b) => b - a);
   }, [dados]);
@@ -89,11 +89,12 @@ export default function MapaCalor() {
         const primeira = dias[0]!;
         const meses: Celula[] = Array.from({ length: 12 }, () => ({ participou: [], antes: [], depois: [] }));
         for (const d of dias) if (anoDe(d) === anoAtivo) meses[mesDe(d)]!.participou.push(d);
-        for (const n of p.notificacoes) {
+        for (const n of p.desvios) {
           if (anoDe(n.data) !== anoAtivo) continue;
-          (n.data > primeira ? meses[mesDe(n.data)]!.depois : meses[mesDe(n.data)]!.antes).push(n.data);
+          (n.data > primeira ? meses[mesDe(n.data)]!.depois : meses[mesDe(n.data)]!.antes).push(n);
         }
-        return { p, meses, reincidencias: meses.reduce((a, m) => a + m.depois.length, 0), participacoesAno: dias.filter((d) => anoDe(d) === anoAtivo).length };
+        const inspecionado = p.inspecoes.some((d) => d > primeira && anoDe(d) === anoAtivo);
+        return { p, meses, reincidencias: meses.reduce((a, m) => a + m.depois.length, 0), participacoesAno: dias.filter((d) => anoDe(d) === anoAtivo).length, inspecionado };
       })
       .filter(
         (l) =>
@@ -106,7 +107,7 @@ export default function MapaCalor() {
   }, [dados, anoAtivo, base, gerencia, situacao, busca]);
 
   const linhas = useMemo(() => {
-    const f = todas.filter((l) => !reinc || (reinc === "sim" ? l.reincidencias > 0 : l.reincidencias === 0));
+    const f = todas.filter((l) => !reinc || (reinc === "sim" ? l.reincidencias > 0 : l.reincidencias === 0 && l.inspecionado));
     return porQtd ? [...f].sort((a, b) => b.reincidencias - a.reincidencias || a.p.nome.localeCompare(b.p.nome)) : f;
   }, [todas, reinc, porQtd]);
 
@@ -117,17 +118,18 @@ export default function MapaCalor() {
   // cada card aplica um filtro; clicar de novo no card ativo (ou em "Participantes") volta para todos
   const CARDS = [
     { rotulo: "Participantes", valor: String(todas.length), cor: "var(--serie)", filtro: "", qtd: false, espelho: false, dica: "Mostrar todos os participantes" },
-    { rotulo: "Reincidiram", valor: String(reincidentes), cor: "var(--crit)", filtro: "sim", qtd: false, espelho: false, dica: "Mostrar só quem recebeu notificação depois da Escola" },
+    { rotulo: "Reincidiram", valor: String(reincidentes), cor: "var(--crit)", filtro: "sim", qtd: false, espelho: false, dica: "Mostrar só quem teve desvio no POC depois da Escola" },
     { rotulo: "Taxa de reincidência", valor: `${taxa}%`, cor: "var(--crit)", filtro: "sim", qtd: false, espelho: true, dica: "Mostrar quem reincidiu (a taxa é a parte deles entre os participantes)" },
-    { rotulo: "Notificações após a Escola", valor: String(totalReinc), cor: "var(--neutro)", filtro: "sim", qtd: true, espelho: false, dica: "Mostrar quem reincidiu, com mais notificações primeiro" },
+    { rotulo: "Desvios após a Escola", valor: String(totalReinc), cor: "var(--neutro)", filtro: "sim", qtd: true, espelho: false, dica: "Mostrar quem reincidiu, com mais desvios primeiro" },
   ];
 
   const detalhe = (l: Linha, m: number) => {
     const c = l.meses[m]!;
     const partes: string[] = [];
     if (c.participou.length) partes.push(`Participou da Escola em ${c.participou.map(br).join(", ")}`);
-    if (c.antes.length) partes.push(`Notificação antes da participação: ${c.antes.map(br).join(", ")}`);
-    if (c.depois.length) partes.push(`Reincidiu (notificação depois da participação): ${c.depois.map(br).join(", ")}`);
+    const listar = (l: Desvio[]) => [...l.slice(0, 6).map((d) => `• ${br(d.data)}: ${d.item}`), ...(l.length > 6 ? [`• e mais ${l.length - 6}`] : [])].join("\n");
+    if (c.antes.length) partes.push(`Desvios antes da participação:\n${listar(c.antes)}`);
+    if (c.depois.length) partes.push(`Reincidiu (desvios depois da participação):\n${listar(c.depois)}`);
     return partes.length ? `${l.p.nome} — ${MESES_LONGO[m]}/${anoAtivo}\n${partes.join("\n")}` : "";
   };
 
@@ -189,12 +191,12 @@ export default function MapaCalor() {
 
         <div className="mapa-legenda" aria-label="Legenda">
           <span><i className="cel p">E</i> Participou da Escola de Segurança</span>
-          <span><i className="cel n n1">1</i> Notificação antes da participação</span>
-          <span><i className="cel r r1">1</i> Reincidiu: notificação depois da participação</span>
-          <small>Quanto mais forte a cor, mais notificações no mês. O número é a quantidade de notificações.</small>
+          <span><i className="cel n n1">1</i> Desvio no POC antes da participação</span>
+          <span><i className="cel r r1">1</i> Reincidiu: desvio depois da participação</span>
+          <small>Quanto mais forte a cor, mais desvios no mês. O número é a quantidade de itens não conformes.</small>
         </div>
 
-        {!dados.fonte.disponivel && <p className="erro-msg">A tabela de notificações não foi encontrada neste banco, então o mapa mostra só a participação na Escola.</p>}
+        {!dados.fonte.disponivel && <p className="erro-msg">Não foi possível ler o POC agora, então o mapa mostra só a participação na Escola.</p>}
 
         <div className="tabela-wrap mapa-wrap">
           <table className="mapa-tabela">
@@ -225,7 +227,11 @@ export default function MapaCalor() {
                     );
                   })}
                   <td className="mapa-reinc">
-                    <span className={`selo-sit ${l.reincidencias ? "no" : "ok"}`}>{l.reincidencias ? `Sim · ${l.reincidencias}` : "Não"}</span>
+                    {l.reincidencias || l.inspecionado ? (
+                      <span className={`selo-sit ${l.reincidencias ? "no" : "ok"}`}>{l.reincidencias ? `Sim · ${l.reincidencias}` : "Não"}</span>
+                    ) : (
+                      <small title="Sem inspeção no POC depois da Escola neste ano">Sem inspeção</small>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -235,9 +241,9 @@ export default function MapaCalor() {
         </div>
 
         <p className="mapa-fonte">
-          Cruzamento pelo nome do colaborador entre a Escola de Segurança e o sistema de Notificações
-          {dados.fonte.disponivel && dados.fonte.de && dados.fonte.ate ? ` (${dados.fonte.notificacoes} notificações, de ${br(dados.fonte.de)} a ${br(dados.fonte.ate)})` : ""}.
-          Base e gerência são as da participação mais recente na Escola. Quem não aparece nas notificações é mostrado como não reincidente.
+          Cruzamento pela matrícula entre a Escola de Segurança e as inspeções do POC
+          {dados.fonte.disponivel && dados.fonte.de && dados.fonte.ate ? ` (${dados.fonte.inspecoes.toLocaleString("pt-BR")} inspeções, de ${br(dados.fonte.de)} a ${br(dados.fonte.ate)})` : ""}.
+          O desvio é apontado para a equipe e conta para cada integrante. Base e gerência são as da participação mais recente na Escola.
         </p>
       </section>
     </div>

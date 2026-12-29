@@ -1,58 +1,62 @@
 import { chaveNome } from "../src/shared/texto";
-import { sql } from "./db";
+import { soNumeros, type Inspecao } from "./evolucao";
+import { inspecoesPoc } from "./insights";
 import { registros } from "./registros";
 
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 
+interface Participante {
+  nome: string;
+  base: string;
+  gerencia: string;
+  coordenador: string;
+  situacao: string;
+  participacoes: string[];
+  inspecoes: string[]; // dias em que esteve em uma inspeção do POC
+  desvios: { data: string; item: string }[];
+}
+
 /**
- * Mapa de calor: quem participou da Escola de Segurança cruzado com as notificações (tabela `notificacoes`, do sistema
- * Notificações, no mesmo banco). O cruzamento é pelo nome (sem acento e sem diferença de maiúsculas); a lista
- * `eletricistas` de cada notificação traz os colaboradores notificados.
+ * Mapa de calor: quem participou da Escola de Segurança cruzado com os desvios apontados no POC, pela matrícula dos
+ * integrantes da equipe inspecionada.
  */
 export async function rotasMapa(req: Request, rota: string): Promise<Response | null> {
   if (rota !== "/api/admin/mapa-calor" || req.method !== "GET") return null;
 
-  const participantes = new Map<
-    string,
-    { nome: string; base: string; gerencia: string; coordenador: string; situacao: string; ultima: string; participacoes: string[]; notificacoes: { data: string; base: string; gerencia: string; status: string }[] }
-  >();
+  const participantes = new Map<string, Participante & { ultima: string; matriculas: Set<string> }>();
   for (const r of await registros()) {
     const k = chaveNome(r.nome);
-    const p = participantes.get(k) ?? { nome: r.nome, base: r.base, gerencia: r.gerencia, coordenador: r.coordenador, situacao: r.situacao, ultima: "", participacoes: [], notificacoes: [] };
+    const p = participantes.get(k) ?? { nome: r.nome, base: r.base, gerencia: r.gerencia, coordenador: r.coordenador, situacao: r.situacao, ultima: "", participacoes: [], inspecoes: [], desvios: [], matriculas: new Set<string>() };
     p.participacoes.push(r.data);
+    if (soNumeros(r.matricula)) p.matriculas.add(soNumeros(r.matricula));
     // base, gerência e situação da participação mais recente
     if (!p.ultima || Date.parse(r.data) >= Date.parse(p.ultima)) Object.assign(p, { nome: r.nome, base: r.base, gerencia: r.gerencia, coordenador: r.coordenador, situacao: r.situacao, ultima: r.data });
     participantes.set(k, p);
   }
 
-  let fonte: { notificacoes: number; de: string | null; ate: string | null; disponivel: boolean } = { notificacoes: 0, de: null, ate: null, disponivel: true };
+  let inspecoes: Inspecao[] = [];
+  let disponivel = true;
   try {
-    const notif = (await sql`SELECT data::text AS data, base, gerencia, status, eletricistas FROM notificacoes WHERE data IS NOT NULL`) as {
-      data: string;
-      base: string | null;
-      gerencia: string | null;
-      status: string | null;
-      eletricistas: string[] | null;
-    }[];
-    let de: string | null = null;
-    let ate: string | null = null;
-    for (const n of notif) {
-      if (!de || n.data < de) de = n.data;
-      if (!ate || n.data > ate) ate = n.data;
-      // cada pessoa conta uma vez por notificação, mesmo que o nome se repita na lista
-      for (const k of new Set((n.eletricistas ?? []).map((e) => chaveNome(String(e))))) {
-        participantes.get(k)?.notificacoes.push({ data: n.data, base: n.base ?? "", gerencia: n.gerencia ?? "", status: n.status ?? "" });
-      }
-    }
-    fonte = { notificacoes: notif.length, de, ate, disponivel: true };
-  } catch (e: any) {
-    // 42P01: a tabela de notificações não existe neste banco (ex.: ambiente de teste)
-    if (e?.code !== "42P01") throw e;
-    fonte = { notificacoes: 0, de: null, ate: null, disponivel: false };
+    inspecoes = await inspecoesPoc();
+  } catch (e) {
+    console.error("mapa/poc:", (e as Error).message);
+    disponivel = false;
   }
+  const porMatricula = new Map<string, Inspecao[]>();
+  for (const i of inspecoes) for (const m of i.matriculas) porMatricula.get(m)?.push(i) ?? porMatricula.set(m, [i]);
 
   const lista = [...participantes.values()]
-    .map(({ ultima: _, ...p }) => ({ ...p, participacoes: p.participacoes.sort(), notificacoes: p.notificacoes.sort((a, b) => a.data.localeCompare(b.data)) }))
+    .map(({ ultima: _, matriculas, ...p }) => {
+      const dele = [...new Set([...matriculas].flatMap((m) => porMatricula.get(m) ?? []))];
+      return {
+        ...p,
+        participacoes: p.participacoes.sort(),
+        inspecoes: [...new Set(dele.map((i) => i.dia))].sort(),
+        desvios: dele.flatMap((i) => i.desvios.map((d) => ({ data: i.dia, item: d.pergunta }))).sort((a, b) => a.data.localeCompare(b.data)),
+      };
+    })
     .sort((a, b) => a.nome.localeCompare(b.nome));
-  return json({ participantes: lista, fonte });
+
+  const dias = inspecoes.map((i) => i.dia).sort();
+  return json({ participantes: lista, fonte: { inspecoes: inspecoes.length, de: dias[0] ?? null, ate: dias.at(-1) ?? null, disponivel } });
 }

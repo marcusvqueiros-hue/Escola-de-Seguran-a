@@ -6839,44 +6839,6 @@ async function rotasRespostas(req, rota) {
   return null;
 }
 
-// server/mapa.ts
-var json4 = (data, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
-async function rotasMapa(req, rota) {
-  if (rota !== "/api/admin/mapa-calor" || req.method !== "GET")
-    return null;
-  const participantes = new Map;
-  for (const r of await registros()) {
-    const k = chaveNome(r.nome);
-    const p = participantes.get(k) ?? { nome: r.nome, base: r.base, gerencia: r.gerencia, coordenador: r.coordenador, situacao: r.situacao, ultima: "", participacoes: [], notificacoes: [] };
-    p.participacoes.push(r.data);
-    if (!p.ultima || Date.parse(r.data) >= Date.parse(p.ultima))
-      Object.assign(p, { nome: r.nome, base: r.base, gerencia: r.gerencia, coordenador: r.coordenador, situacao: r.situacao, ultima: r.data });
-    participantes.set(k, p);
-  }
-  let fonte = { notificacoes: 0, de: null, ate: null, disponivel: true };
-  try {
-    const notif = await sql`SELECT data::text AS data, base, gerencia, status, eletricistas FROM notificacoes WHERE data IS NOT NULL`;
-    let de = null;
-    let ate = null;
-    for (const n of notif) {
-      if (!de || n.data < de)
-        de = n.data;
-      if (!ate || n.data > ate)
-        ate = n.data;
-      for (const k of new Set((n.eletricistas ?? []).map((e) => chaveNome(String(e))))) {
-        participantes.get(k)?.notificacoes.push({ data: n.data, base: n.base ?? "", gerencia: n.gerencia ?? "", status: n.status ?? "" });
-      }
-    }
-    fonte = { notificacoes: notif.length, de, ate, disponivel: true };
-  } catch (e) {
-    if (e?.code !== "42P01")
-      throw e;
-    fonte = { notificacoes: 0, de: null, ate: null, disponivel: false };
-  }
-  const lista = [...participantes.values()].map(({ ultima: _, ...p }) => ({ ...p, participacoes: p.participacoes.sort(), notificacoes: p.notificacoes.sort((a, b) => a.data.localeCompare(b.data)) })).sort((a, b) => a.nome.localeCompare(b.nome));
-  return json4({ participantes: lista, fonte });
-}
-
 // server/evolucao.ts
 var JANELA_DIAS = 180;
 var MINIMO_INSPECOES = 3;
@@ -7033,7 +6995,7 @@ function calcular(participacoes, inspecoes, jaFizeram, baseFiltro = "") {
 }
 
 // server/insights.ts
-var json5 = (data, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
+var json4 = (data, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 var INICIO_POC = "2024-07-01";
 var dia = (iso) => new Date(Date.parse(iso) - 3 * 3600 * 1000).toISOString().slice(0, 10);
 var primeiroNome = (n) => n.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().split(/\s+/)[0] ?? "";
@@ -7114,13 +7076,13 @@ async function rotasInsights(req, rota) {
   } catch (e) {
     const msg = e.message;
     console.error("insights/poc:", msg);
-    return json5({ erro: msg === "POC_NAO_CONFIGURADO" ? "A leitura do POC ainda não está configurada." : "Não foi possível ler o POC agora. Tente de novo em instantes." }, 503);
+    return json4({ erro: msg === "POC_NAO_CONFIGURADO" ? "A leitura do POC ainda não está configurada." : "Não foi possível ler o POC agora. Tente de novo em instantes." }, 503);
   }
   const todas = await registros();
   const recorte = todas.filter((r) => (!ano || dia(r.data).startsWith(ano)) && (!situacao || r.situacao === situacao) && (!base || r.base === base) && (!gerencia || r.gerencia === gerencia) && (!coordenador || primeiroNome(r.coordenador) === primeiroNome(coordenador))).map((r) => ({ matricula: soNumeros(r.matricula), nome: r.nome, dia: dia(r.data), base: r.base, gerencia: r.gerencia, coordenador: r.coordenador, situacao: r.situacao }));
   const jaFizeram = new Set(todas.map((r) => soNumeros(r.matricula)).filter(Boolean));
   const unicos = (l) => [...new Set(l)].filter(Boolean).sort();
-  return json5({
+  return json4({
     ...calcular(recorte, inspecoes, jaFizeram, base),
     janelaDias: JANELA_DIAS,
     minimo: MINIMO_INSPECOES,
@@ -7133,6 +7095,47 @@ async function rotasInsights(req, rota) {
       coordenadores: unicos(todas.map((r) => r.coordenador))
     }
   });
+}
+
+// server/mapa.ts
+var json5 = (data, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
+async function rotasMapa(req, rota) {
+  if (rota !== "/api/admin/mapa-calor" || req.method !== "GET")
+    return null;
+  const participantes = new Map;
+  for (const r of await registros()) {
+    const k = chaveNome(r.nome);
+    const p = participantes.get(k) ?? { nome: r.nome, base: r.base, gerencia: r.gerencia, coordenador: r.coordenador, situacao: r.situacao, ultima: "", participacoes: [], inspecoes: [], desvios: [], matriculas: new Set };
+    p.participacoes.push(r.data);
+    if (soNumeros(r.matricula))
+      p.matriculas.add(soNumeros(r.matricula));
+    if (!p.ultima || Date.parse(r.data) >= Date.parse(p.ultima))
+      Object.assign(p, { nome: r.nome, base: r.base, gerencia: r.gerencia, coordenador: r.coordenador, situacao: r.situacao, ultima: r.data });
+    participantes.set(k, p);
+  }
+  let inspecoes = [];
+  let disponivel = true;
+  try {
+    inspecoes = await inspecoesPoc();
+  } catch (e) {
+    console.error("mapa/poc:", e.message);
+    disponivel = false;
+  }
+  const porMatricula = new Map;
+  for (const i of inspecoes)
+    for (const m of i.matriculas)
+      porMatricula.get(m)?.push(i) ?? porMatricula.set(m, [i]);
+  const lista = [...participantes.values()].map(({ ultima: _, matriculas, ...p }) => {
+    const dele = [...new Set([...matriculas].flatMap((m) => porMatricula.get(m) ?? []))];
+    return {
+      ...p,
+      participacoes: p.participacoes.sort(),
+      inspecoes: [...new Set(dele.map((i) => i.dia))].sort(),
+      desvios: dele.flatMap((i) => i.desvios.map((d) => ({ data: i.dia, item: d.pergunta }))).sort((a, b) => a.data.localeCompare(b.data))
+    };
+  }).sort((a, b) => a.nome.localeCompare(b.nome));
+  const dias = inspecoes.map((i) => i.dia).sort();
+  return json5({ participantes: lista, fonte: { inspecoes: inspecoes.length, de: dias[0] ?? null, ate: dias.at(-1) ?? null, disponivel } });
 }
 
 // server/gerentes.ts

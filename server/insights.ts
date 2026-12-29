@@ -77,7 +77,7 @@ async function lerPoc(): Promise<Inspecao[]> {
 }
 
 /** Inspeções do POC, guardadas por 10 minutos (falha não fica guardada). */
-function inspecoesPoc() {
+export function inspecoesPoc() {
   if (!cache || cache.ate < Date.now()) {
     const dados = lerPoc();
     cache = { ate: Date.now() + 10 * 60000, dados };
