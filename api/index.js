@@ -6150,7 +6150,8 @@ var notaMinima = (total) => Math.ceil(total * 0.7);
 var QUESTOES_ORIGINAIS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 var HORAS_POR_PARTICIPACAO = 3;
 var BASES = ["BCB", "BDC", "ITM", "PDS", "PDT", "STI"];
-var GERENCIAS = ["GERE", "GOMAN", "GSTC", "ADM", "ALMOXARIFE", "FROTA", "SESMT", "PERDAS", "QSMS", "SPOT"];
+var GERENCIAS = ["GERE", "GOMAN", "GSTC", "ADM", "ALMOXARIFE", "FROTA", "SESMT", "SPOT"];
+var unificarGerencia = (g) => ({ PERDAS: "GERE", PERDA: "GERE", QSMS: "SESMT" })[g] ?? g;
 
 // server/db.ts
 var url = process.env.SUPABASE_DB_URL ?? process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
@@ -6587,7 +6588,7 @@ function campos(b, parcial) {
     ok.base = v;
   }
   if (!parcial || tem("gerencia")) {
-    const v = limpa2(b?.gerencia, 12).toUpperCase();
+    const v = unificarGerencia(limpa2(b?.gerencia, 12).toUpperCase());
     if (v && !GERENCIAS.includes(v))
       return { erro: "Gerência inválida." };
     ok.gerencia = v;
@@ -6797,7 +6798,7 @@ async function rotasRespostas(req, rota) {
     if (nome.split(" ").length < 2)
       return erro3("Informe o nome completo.");
     const base = limpa3(b.base, 10).toUpperCase();
-    const gerencia = limpa3(b.gerencia, 12).toUpperCase();
+    const gerencia = unificarGerencia(limpa3(b.gerencia, 12).toUpperCase());
     if (base && !BASES.includes(base))
       return erro3("Base inválida.");
     if (gerencia && !GERENCIAS.includes(gerencia))
@@ -7160,7 +7161,7 @@ function limpar(b) {
     nome: txt(b?.nome, 100).toUpperCase(),
     funcao: txt(b?.funcao, 100).toUpperCase(),
     base: txt(b?.base, 20).toUpperCase(),
-    gerencia: txt(b?.gerencia, 30).toUpperCase(),
+    gerencia: unificarGerencia(txt(b?.gerencia, 30).toUpperCase()),
     gerente: txt(b?.gerente, 100).toUpperCase(),
     situacao: txt(b?.situacao, 20).toUpperCase() || "ATIVO"
   };
@@ -7373,7 +7374,7 @@ async function iniciar(req) {
   const prefixo = limparPrefixo(b.prefixo);
   const funcao = limpa4(b.funcao, 80).toUpperCase();
   const base = limpa4(b.base, 10).toUpperCase();
-  const gerencia = limpa4(b.gerencia, 10).toUpperCase();
+  const gerencia = unificarGerencia(limpa4(b.gerencia, 10).toUpperCase());
   if (nome.split(" ").length < 2)
     return erro6("Informe o nome completo.");
   if (!matricula || !prefixo || !funcao)

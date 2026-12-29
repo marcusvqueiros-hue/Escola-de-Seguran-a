@@ -1,5 +1,5 @@
 import { sql } from "./db";
-import { BASES, GERENCIAS } from "../src/shared/constantes";
+import { BASES, GERENCIAS, unificarGerencia } from "../src/shared/constantes";
 import { chaveNome } from "../src/shared/texto";
 import { aplicarRegraGerentes, gerenteDe } from "./gerentes";
 
@@ -25,7 +25,7 @@ function limpar(b: any): Colab {
     nome: txt(b?.nome, 100).toUpperCase(),
     funcao: txt(b?.funcao, 100).toUpperCase(),
     base: txt(b?.base, 20).toUpperCase(),
-    gerencia: txt(b?.gerencia, 30).toUpperCase(),
+    gerencia: unificarGerencia(txt(b?.gerencia, 30).toUpperCase()),
     gerente: txt(b?.gerente, 100).toUpperCase(),
     situacao: txt(b?.situacao, 20).toUpperCase() || "ATIVO",
   };

@@ -11,7 +11,7 @@ import { registros } from "./registros";
 import {
   BASES,
   DURACAO_SEG,
-  GERENCIAS,
+  GERENCIAS, unificarGerencia,
   HORAS_POR_PARTICIPACAO,
   NOTA_MINIMA,
   notaMinima,
@@ -42,7 +42,7 @@ async function iniciar(req: Request) {
   const prefixo = limparPrefixo(b.prefixo);
   const funcao = limpa(b.funcao, 80).toUpperCase();
   const base = limpa(b.base, 10).toUpperCase();
-  const gerencia = limpa(b.gerencia, 10).toUpperCase();
+  const gerencia = unificarGerencia(limpa(b.gerencia, 10).toUpperCase());
 
   if (nome.split(" ").length < 2) return erro("Informe o nome completo.");
   if (!matricula || !prefixo || !funcao) return erro("Preencha todos os campos.");

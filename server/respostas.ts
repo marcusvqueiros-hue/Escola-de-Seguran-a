@@ -1,4 +1,4 @@
-import { BASES, GERENCIAS, QUESTOES_ORIGINAIS, type Resposta } from "../src/shared/constantes";
+import { BASES, GERENCIAS, unificarGerencia, QUESTOES_ORIGINAIS, type Resposta } from "../src/shared/constantes";
 import { sql } from "./db";
 import { listarQuestoes } from "./questoes";
 import { registros } from "./registros";
@@ -51,7 +51,7 @@ export async function rotasRespostas(req: Request, rota: string): Promise<Respon
     const nome = limpa(b.nome, 100).toUpperCase();
     if (nome.split(" ").length < 2) return erro("Informe o nome completo.");
     const base = limpa(b.base, 10).toUpperCase();
-    const gerencia = limpa(b.gerencia, 12).toUpperCase();
+    const gerencia = unificarGerencia(limpa(b.gerencia, 12).toUpperCase());
     if (base && !(BASES as readonly string[]).includes(base)) return erro("Base inválida.");
     if (gerencia && !(GERENCIAS as readonly string[]).includes(gerencia)) return erro("Gerência inválida.");
 

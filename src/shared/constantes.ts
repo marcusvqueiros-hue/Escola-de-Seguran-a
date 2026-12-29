@@ -8,7 +8,10 @@ export const QUESTOES_ORIGINAIS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 export const HORAS_POR_PARTICIPACAO = 3;
 
 export const BASES = ["BCB", "BDC", "ITM", "PDS", "PDT", "STI"] as const;
-export const GERENCIAS = ["GERE", "GOMAN", "GSTC", "ADM", "ALMOXARIFE", "FROTA", "SESMT", "PERDAS", "QSMS", "SPOT"] as const;
+export const GERENCIAS = ["GERE", "GOMAN", "GSTC", "ADM", "ALMOXARIFE", "FROTA", "SESMT", "SPOT"] as const;
+
+/** Nomes que são a mesma gerência: PERDAS é GERE e QSMS é SESMT. Vale para o que chega de telas antigas e planilhas. */
+export const unificarGerencia = (g: string) => (({ PERDAS: "GERE", PERDA: "GERE", QSMS: "SESMT" }) as Record<string, string>)[g] ?? g;
 export const FUNCOES = [
   "ELETRICISTA",
   "ELETRICISTA MONTADOR",

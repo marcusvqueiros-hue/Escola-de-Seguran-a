@@ -1,4 +1,4 @@
-import { BASES, GERENCIAS } from "../src/shared/constantes";
+import { BASES, GERENCIAS, unificarGerencia } from "../src/shared/constantes";
 import { ehDesenvolvedor, hashSenha, type Sessao } from "./auth";
 import { sql } from "./db";
 
@@ -44,7 +44,7 @@ function campos(b: any, parcial: boolean): { ok: Record<string, unknown> } | { e
     ok.base = v;
   }
   if (!parcial || tem("gerencia")) {
-    const v = limpa(b?.gerencia, 12).toUpperCase();
+    const v = unificarGerencia(limpa(b?.gerencia, 12).toUpperCase());
     if (v && !(GERENCIAS as readonly string[]).includes(v)) return { erro: "Gerência inválida." };
     ok.gerencia = v;
   }

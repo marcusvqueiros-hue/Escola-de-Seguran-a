@@ -25,7 +25,7 @@ const C = {
 if ([C.prefixo, C.matricula, C.nome, C.gerencia, C.q1].includes(-1)) throw new Error("Cabeçalho da planilha não reconhecido.");
 
 const norm = (s: string) => s.replace(/^[A-D]\)\s*/, "").replace(/\s+/g, " ").trim();
-const gerenciaNova = (g: string) => (({ STC: "GSTC", PERDA: "PERDAS" } as Record<string, string>)[g.toUpperCase()] ?? g.toUpperCase());
+const gerenciaNova = (g: string) => (({ STC: "GSTC", PERDA: "GERE", PERDAS: "GERE", QSMS: "SESMT" } as Record<string, string>)[g.toUpperCase()] ?? g.toUpperCase());
 
 function dataLocal(serial: number) {
   const d = new Date(Math.round((serial - 25569) * 86400) * 1000);
