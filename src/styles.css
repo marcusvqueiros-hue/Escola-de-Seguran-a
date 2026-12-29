@@ -1193,3 +1193,17 @@ button.kpi.clicavel.on { box-shadow: inset 0 0 0 1.5px var(--cor, var(--serie));
 .tabela th .ordenar { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; margin: -4px -8px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
 .tabela th .ordenar:hover { background: var(--trilho); }
 .tabela th .ordenar i { font-style: normal; font-size: 9px; }
+
+/* Insights: evolução pelos desvios do POC */
+.evo-resumo { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.evo-resumo li { display: flex; gap: 10px; align-items: baseline; font-size: 14px; }
+.evo-resumo li::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--cor); }
+.evo-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; }
+.evo-duas { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 14px; align-items: start; }
+@media (max-width: 900px) { .evo-grade, .evo-duas { grid-template-columns: 1fr; } }
+.evo-status { display: inline-block; padding: 3px 10px; border-radius: 99px; font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--cor); background: color-mix(in srgb, var(--cor) 16%, transparent); }
+.evo-nota { font-size: 12px; opacity: 0.75; max-width: 80ch; }
+.insights .evo-cinco { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.evo-cinco button.kpi.on { outline: 2px solid var(--cor); }
+@media (max-width: 700px) { .insights .evo-cinco { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.evo-grade > :first-child { grid-column: 1 / -1; }
